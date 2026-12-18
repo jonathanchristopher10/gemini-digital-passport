@@ -1,0 +1,21 @@
+# Competitor and client documents stay on this machine only.
+reference/
+
+# Next.js
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets
+.env
+.env*.local
+
+# Load-test output
+loadtest/results/
+
+# OS
+.DS_Store
+Thumbs.db
