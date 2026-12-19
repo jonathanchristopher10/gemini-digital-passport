@@ -1,0 +1,37 @@
+{
+  "name": "gemini-digital-passport",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:local": "docker run -d --name gdp-postgres -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:17",
+    "db:migrate": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sql.ts supabase/migrations",
+    "db:seed": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sql.ts supabase/seed.sql",
+    "db:reset": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sql.ts supabase/reset.sql",
+    "tags": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/tags.ts",
+    "test:race": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/race-test.ts",
+    "seed:load": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/sql.ts supabase/load-seed.sql",
+    "db:pglite": "node --experimental-strip-types scripts/local-db.ts"
+  },
+  "dependencies": {
+    "next": "^15.5.0",
+    "postgres": "^3.4.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.7.0"
+  }
+}

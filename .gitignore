@@ -19,3 +19,6 @@ loadtest/results/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local PGlite database
+.pglite/

@@ -6,7 +6,44 @@ unlocks Gemini prompts, prizes unlock along the way, and a full card unlocks
 the Ultimate Prompt Bank. It must handle **20,000 to 30,000 guests**. The main
 number the client cares about is **prompt count**.
 
-Status: planning. There's no app code yet.
+Status: first build done for the NTAG 215 test. It runs locally and has been
+checked in the browser. The Supabase test project is set up. Not deployed yet.
+
+## Run it locally
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+cp .env.example .env.local     # then set SESSION_SECRET and the passcodes
+npm run db:pglite              # local Postgres on port 54329; leave it running
+npm run db:migrate             # fresh database only
+npm run db:seed
+npm run tags                   # prints the 10 tag links
+npm run dev                    # http://localhost:3000
+```
+
+- **Staff:** `/staff/login`. `STAFF_PASSCODE` opens the prize desk;
+  `ADMIN_PASSCODE` also opens the dashboard.
+- **Email:** with no `RESEND_API_KEY`, login links are printed in the dev
+  server's log instead of sent.
+- **Test mode** (`SHOW_LOGIN_LINKS=1`):
+  - Login links show on screen as an "Open the passport" button, so nobody
+    waits for email.
+  - The login-link rate limits are off.
+  - The passport gets a "Start over as a new guest" button, for testing
+    again from 0/5.
+  - It's also fine on a Vercel preview. Vercel production ignores it, but
+    still never set it there.
+- **Local database:** PGlite is Postgres compiled to WebAssembly, so it needs
+  no Docker. Keep `DB_MAX_CONNECTIONS=1` with it. Docker works too
+  (`npm run db:local`); then leave that setting empty.
+- **Supabase:** paste the "Transaction pooler" string (port 6543) into
+  `DATABASE_URL` and leave `DB_MAX_CONNECTIONS` empty.
+- **Checks:**
+  - `npm run test:race` runs the double-count tests.
+  - `npm run seed:load` adds 30k fake guests. Test databases only.
+  - `npm run db:reset` clears every guest and stamp, and keeps booths and tags.
 
 ## Documents
 
@@ -91,7 +128,7 @@ but keep what worked.
 ```
 Guest phone --tap NFC tag--> /b/<code>  (check tag -> add stamp -> unlock prompts)
 Passport /p/<token>: stamps, booth prompts, tier progress, Ultimate Prompt Bank
-Prize desk: find guest -> check name and phone -> give the prize (once per tier)
+Prize desk: find guest -> check name and email -> give the prize (once per tier)
 Dashboard: live counts, funnel, prompt count, stock, booth switches
 Supabase Postgres (Singapore): constraints enforce every rule
 ```
@@ -138,6 +175,6 @@ recovery is by email link.
 | 8 | Can "Open in Gemini" pre-fill the prompt? It needs checking on the web and in the app. The fallback is copy, then open |
 | 9 | Who buys and programs the 424 DNA cards? How many ushers per booth? |
 | 10 | Is there event Wi-Fi? How good is mobile signal at the venue? |
-| 11 | Registration fields: name, phone and email only? Does Google need more? |
+| 11 | Registration fields: name and email only (phone removed 19 Dec). Does Google need more, or a phone for WhatsApp follow-ups? |
 | 12 | Who owns the guest data, and when is it deleted? |
 | 13 | Which email domain sends the login links? |

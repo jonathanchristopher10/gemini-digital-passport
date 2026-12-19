@@ -30,7 +30,7 @@ What we build first, and how we test it before buying NTAG 424 DNA cards.
 
 | Table | Holds | Key rule |
 | --- | --- | --- |
-| `attendees` | token, name, phone, email, consent time and version, language | token is unique |
+| `attendees` | token, name, email, consent time and version, language (phone column kept but not asked) | token and email are unique |
 | `booths` | name, order, active?, counts toward the card? | — |
 | `tags` | code (in the link), booth, status. Later: 424 UID and last counter | code is unique |
 | `visits` | guest, booth, tag, source (nfc/manual/sync), time | **unique (guest, booth)** |
@@ -49,12 +49,12 @@ and the Ultimate Prompt Bank**.
 
 | Path | Who | What |
 | --- | --- | --- |
-| `/register` | guest | Name, phone, email, consent. If the email or phone already exists, we email a login link instead of creating a second passport |
+| `/register` | guest | Name, email, consent. If the email already exists, we email a login link instead of creating a second passport |
 | `/p/[token]` | guest | The passport: stamps, unlocked booth prompts, tier progress, prize codes |
 | `/b/[code]` | guest | **The stamp page.** Plain HTML, at most 1 or 2 queries |
 | `/recover` | guest | Enter your email to get a login link |
 | `/login/[token]` | guest | Opens the login link and restores the passport |
-| `/staff/redeem` | staff | Find a guest, check name and phone, give a prize tier |
+| `/staff/redeem` | staff | Find a guest, check name and email, give a prize tier |
 | `/staff/dashboard` | admin | Live counts, funnel, prompt count, stock, booth switches |
 
 ### Borrowed from the prototype
@@ -170,7 +170,28 @@ Files in `../gemini-nfc-stamp` to use as references:
 **Pass:** p95 under 400 ms, errors under 0.1%, zero duplicates, and database
 CPU and connections with headroom.
 
-**Results** (fill in after the run):
+**Results so far** (19 Dec 2026, Supabase test project, Singapore, free plan):
+
+- **Data:** 29,999 fake guests, about 82,000 stamps and 120,000 prompt events
+  (`npm run seed:load`). One random token clash was skipped, as designed.
+- **Time inside the database, per call** (1,000 calls each, run one after
+  another):
+
+  | Query | Time per call |
+  | --- | --- |
+  | `app.stamp` (one whole tap) | 0.44 ms |
+  | `app.progress` (passport page) | 0.53 ms |
+  | Find a guest by token | 0.02 ms |
+  | Find a guest by phone (prize desk) | 0.09 ms |
+
+  The database won't be the bottleneck at 200 taps/s. The real limits are
+  network round trips and the pooler's connections, which only the k6 run
+  measures.
+- **Double-count tests:** pass on local PGlite, run one at a time, so the
+  logic is checked. They still need a run against Supabase to prove
+  behaviour under real concurrency.
+
+**k6 results** (fill in after the run):
 
 | Step | p50 | p95 | p99 | Errors | DB CPU | Connections |
 | --- | --- | --- | --- | --- | --- | --- |
