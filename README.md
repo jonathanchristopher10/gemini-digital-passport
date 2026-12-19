@@ -51,6 +51,7 @@ npm run dev                    # http://localhost:3000
 | --- | --- |
 | [README.md](README.md) | This page: the proposal plan |
 | [TEST-PLAN-NTAG215.md](TEST-PLAN-NTAG215.md) | What to build and how to test it with 5 NTAG 215 tags |
+| [DEPLOY.md](DEPLOY.md) | Step by step: connect Supabase and Vercel, write the NFC tags |
 | [GEMINI-PROMPT-GROWTH.md](GEMINI-PROMPT-GROWTH.md) | Ideas for the client to grow Gemini prompt count, scored by impact and effort |
 
 The competitor's proposal PDF is in `reference/`. That folder is gitignored
