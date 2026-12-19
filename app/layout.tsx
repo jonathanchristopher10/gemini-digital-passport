@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gemini Digital Passport",
-  description: "Collect stamps at every booth and unlock Gemini prompts.",
+  title: "HYROX Stamp Challenge",
+  description: "Collect a stamp at every station and unlock coach's cards and prizes.",
   robots: { index: false, follow: false },
   icons: { icon: "/icon.svg" },
 };

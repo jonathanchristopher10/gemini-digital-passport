@@ -35,6 +35,11 @@ prize codes. Nothing to create.
    ```bash
    npm run db:reset
    ```
+4. **Load the HYROX content.** Renames the 5 booths to the HYROX stations
+   (tag codes stay the same), and swaps in the HYROX prizes and coach's cards:
+   ```bash
+   npm run db:seed
+   ```
 
 To go back to the local database, put the old `DATABASE_URL` and
 `DB_MAX_CONNECTIONS=1` back.
@@ -51,8 +56,10 @@ To go back to the local database, put the old `DATABASE_URL` and
    | --- | --- |
    | `DATABASE_URL` | the pooler URI from step 1 |
    | `SESSION_SECRET` | a new random value (command below) |
-   | `STAFF_PASSCODE` | a passcode for the prize desk |
-   | `ADMIN_PASSCODE` | a different, longer passcode for the dashboard |
+   | `BOOTH_PASSCODE` | passcode for station crew (add a stamp for their station when a tag fails) |
+   | `PRIZE_PASSCODE` | a different passcode for prize crew (mark prizes as given) |
+   | `ADMIN_PASSCODE` | a third, longer passcode for admins (everything, plus the dashboard) |
+   | `EVENT_TZ` | `Asia/Jakarta` (times on staff screens) |
    | `APP_ORIGIN` | `https://gemini-digital-passport.vercel.app` (fix in step 4 if Vercel gives a different address) |
    | `DEFAULT_COUNTRY_CODE` | `62` |
 
@@ -102,7 +109,7 @@ logs in step 3 are enough.
    Add the DNS records it shows, then wait for **Verified**.
 2. Create an API key.
 3. In Vercel, add `RESEND_API_KEY` and set `EMAIL_FROM`, e.g.
-   `Gemini Digital Passport <passport@yourdomain.com>`. Redeploy.
+   `HYROX Stamp Challenge <stamps@yourdomain.com>`. Redeploy.
 
 Free plan: 100 emails a day. For the event itself, use Pro ($20 a month,
 50,000 emails, no daily cap).

@@ -4,20 +4,41 @@ import { useActionState } from "react";
 
 import { staffLoginAction, type LoginState } from "./actions.ts";
 
-export function StaffLoginForm({ next }: { next: string }) {
+export function StaffLoginForm({
+  next,
+  stations,
+}: {
+  next: string;
+  stations: { id: number; name: string }[];
+}) {
   const [state, action, pending] = useActionState<LoginState, FormData>(staffLoginAction, {});
   return (
-    <form action={action}>
+    <form action={action} className="card">
       <input type="hidden" name="next" value={next} />
       <label>
-        Desk or name
-        <input name="label" placeholder="Prize desk 1" required />
+        Your name
+        <input name="name" autoComplete="name" placeholder="e.g. Budi" required maxLength={40} />
       </label>
       <label>
         Passcode
         <input name="passcode" type="password" autoComplete="current-password" required />
       </label>
-      {state.error ? <p className="error">{state.error}</p> : null}
+      <label>
+        Your station (station crew only)
+        <select name="booth" defaultValue="0">
+          <option value="0">Not at a station (prize crew or admin)</option>
+          {stations.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {state.error ? (
+        <p className="error" role="alert">
+          {state.error}
+        </p>
+      ) : null}
       <button className="btn" type="submit" disabled={pending}>
         Sign in
       </button>

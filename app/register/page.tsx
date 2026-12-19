@@ -1,32 +1,45 @@
-import { t } from "@/lib/i18n.ts";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
+import { brand } from "@/lib/brand.ts";
+import { t } from "@/lib/i18n.ts";
+import { booths, findByToken } from "@/lib/queries.ts";
+import { isValidToken, PID_COOKIE } from "@/lib/token.ts";
+
+import { ArtPage } from "../art-page.tsx";
 import { langFrom } from "../lang.ts";
-import { LangSwitch } from "../lang-switch.tsx";
-import { Sparkle } from "../sparkle.tsx";
 import { RegisterForm } from "./form.tsx";
+
+export const dynamic = "force-dynamic";
 
 export default async function RegisterPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Someone who already has a card lands on it, not on an empty form.
+  const pid = (await cookies()).get(PID_COOKIE)?.value;
+  if (isValidToken(pid) && (await findByToken(pid))) redirect(`/p/${pid}`);
+
   const lang = langFrom(await searchParams);
   const s = t(lang);
+  const count = (await booths()).filter((b) => b.counts).length;
+
   return (
-    <main className="page">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <a className="brand" href={`/?lang=${lang}`} style={{ color: "inherit", textDecoration: "none" }}>
-          <Sparkle size={28} /> {s.appName}
-        </a>
-        <LangSwitch lang={lang} path="/register" />
-      </div>
-      <h1>{s.registerTitle}</h1>
-      <section className="card">
-        <RegisterForm lang={lang} />
-      </section>
-      <a className="small" href={`/recover?lang=${lang}`}>
-        {s.lostPassport}
-      </a>
-    </main>
+    <ArtPage
+      lang={lang}
+      path="/register"
+      back={`/?lang=${lang}`}
+      photo={brand.heroImage}
+      title={s.welcome}
+      lede={s.registerLede(count)}
+      foot={
+        <>
+          {s.haveCard} <a href={`/recover?lang=${lang}`}>{s.findWithEmail}</a>
+        </>
+      }
+    >
+      <RegisterForm lang={lang} />
+    </ArtPage>
   );
 }

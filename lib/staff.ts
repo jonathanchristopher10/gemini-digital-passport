@@ -1,10 +1,15 @@
 /**
  * Staff sessions: a shared passcode per role, signed into a cookie with HMAC.
  * Web Crypto, so it runs in middleware (Edge) and in server actions (Node).
- * (Pattern borrowed from the earlier prototype.)
+ *
+ * Roles:
+ *   booth  station crew: look up guests, add a stamp for THEIR station
+ *          (QR fallback when a tag or phone fails)
+ *   prize  prize crew: look up guests, mark prizes as given
+ *   admin  everything above for any station, plus the dashboard
  */
 
-export type StaffRole = "staff" | "admin";
+export type StaffRole = "booth" | "prize" | "admin";
 
 export const STAFF_COOKIE = "staff";
 const TTL_MS = 12 * 60 * 60 * 1000;
@@ -33,43 +38,70 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Token format: role.label.expires.signature (label = which desk or person). */
-export async function signStaffToken(role: StaffRole, label: string): Promise<string> {
-  const safeLabel = encodeURIComponent(label.slice(0, 40));
-  const payload = `${role}.${safeLabel}.${Date.now() + TTL_MS}`;
-  const sig = await crypto.subtle.sign("HMAC", await key(), encoder.encode(payload));
-  return `${payload}.${toHex(sig)}`;
-}
-
 export interface StaffSession {
   role: StaffRole;
-  label: string;
+  /** The crew member's name, for the audit trail. */
+  name: string;
+  /** Station crew only: the station they stamp for. */
+  boothId: number | null;
+}
+
+const isRole = (v: string): v is StaffRole => v === "booth" || v === "prize" || v === "admin";
+
+/** Token format: role.name.boothId.expires.signature */
+export async function signStaffToken(s: StaffSession): Promise<string> {
+  const name = encodeURIComponent(s.name.slice(0, 40));
+  const payload = `${s.role}.${name}.${s.boothId ?? 0}.${Date.now() + TTL_MS}`;
+  const sig = await crypto.subtle.sign("HMAC", await key(), encoder.encode(payload));
+  return `${payload}.${toHex(sig)}`;
 }
 
 export async function verifyStaffToken(token: string | undefined): Promise<StaffSession | null> {
   if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 4) return null;
-  const [role, label, expires, sig] = parts;
-  if (role !== "staff" && role !== "admin") return null;
+  if (parts.length !== 5) return null;
+  const [role, name, booth, expires, sig] = parts;
+  if (!isRole(role)) return null;
 
   const expected = await crypto.subtle.sign(
     "HMAC",
     await key(),
-    encoder.encode(`${role}.${label}.${expires}`),
+    encoder.encode(`${role}.${name}.${booth}.${expires}`),
   );
   if (!safeEqual(sig, toHex(expected))) return null;
   if (Number.parseInt(expires, 10) < Date.now()) return null;
-  return { role, label: decodeURIComponent(label) };
+  const boothId = Number.parseInt(booth, 10);
+  return {
+    role,
+    name: decodeURIComponent(name),
+    boothId: role === "booth" && boothId > 0 ? boothId : null,
+  };
 }
 
 export function roleForPasscode(input: string): StaffRole | null {
-  const admin = process.env.ADMIN_PASSCODE;
-  const staff = process.env.STAFF_PASSCODE;
-  if (admin && safeEqual(input, admin)) return "admin";
-  if (staff && safeEqual(input, staff)) return "staff";
+  const codes: [StaffRole, string | undefined][] = [
+    ["admin", process.env.ADMIN_PASSCODE],
+    ["prize", process.env.PRIZE_PASSCODE],
+    ["booth", process.env.BOOTH_PASSCODE],
+  ];
+  for (const [role, code] of codes) {
+    if (code && safeEqual(input, code)) return role;
+  }
   return null;
 }
+
+export const ROLE_LABEL: Record<StaffRole, string> = {
+  booth: "Station crew",
+  prize: "Prize crew",
+  admin: "Admin",
+};
+
+/** Who may add a stamp at this station. */
+export const canStamp = (s: StaffSession, boothId: number) =>
+  s.role === "admin" || (s.role === "booth" && s.boothId === boothId);
+
+/** Who may mark a prize as given. */
+export const canGivePrize = (s: StaffSession) => s.role === "admin" || s.role === "prize";
 
 export function staffCookie(token: string) {
   return {

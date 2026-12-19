@@ -8,7 +8,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { htmlResponse, renderPage, SPARKLE_SVG } from "@/lib/html.ts";
+import { htmlResponse, renderBadge, renderPage } from "@/lib/html.ts";
 import { attachSession } from "@/lib/identity.ts";
 import { consumeLoginLink } from "@/lib/queries.ts";
 
@@ -23,12 +23,13 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ token: str
 
   return htmlResponse(
     renderPage({
-      title: "Open your passport",
+      title: "Open your stamp card",
       tone: "ok",
-      body: `<div class="badge">${SPARKLE_SVG}</div>
-<h1>Open your passport</h1>
-<p class="sub">Buka paspormu</p>
-<form method="post" style="width:100%"><button class="btn" type="submit">Open my passport · Buka paspor</button></form>`,
+      body: `${renderBadge("star")}
+<h1>Open your stamp card</h1>
+<div class="rule"></div>
+<p class="sub">Buka kartu stempelmu</p>
+<form method="post" style="width:100%"><button class="btn" type="submit">Open my card · Buka kartu</button></form>`,
     }),
   );
 }

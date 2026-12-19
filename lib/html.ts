@@ -1,8 +1,11 @@
 /**
  * Plain HTML for the stamp page: no React, no client bundle, inline CSS.
  * It's hit on the worst network in the building, so every kilobyte counts.
- * (Approach borrowed from the earlier prototype; the look is new.)
+ * Layout mirrors the earlier prototype: wordmark, headline, accent rule,
+ * the station's icon in a ringed badge, the tally, one button.
  */
+
+import { ICON_PATHS, type IconName } from "./booth-icons.ts";
 
 export function escapeHtml(value: string): string {
   return value
@@ -23,36 +26,37 @@ const ACCENT: Record<Tone, string> = {
   neutral: "#9ea1a6",
 };
 
-/** Our own four-point sparkle, in the brand gradient. Not a Google logo. */
-export const SPARKLE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset=".55" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs><path fill="url(#g)" d="M12 1c.6 5.6 4.4 9.4 10 10-5.6.6-9.4 4.4-10 10-.6-5.6-4.4-9.4-10-10C7.6 10.4 11.4 6.6 12 1Z"/></svg>`;
+const DISPLAY = `Anton,"Arial Narrow",Impact,sans-serif`;
 
 const CSS = `
 @font-face{font-family:Anton;src:url(/fonts/anton.woff2) format("woff2");font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
-font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-background:#000;color:#fff;padding:28px 20px calc(24px + env(safe-area-inset-bottom));
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:18px;
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+background:#000;color:#fff;padding:30px 22px calc(28px + env(safe-area-inset-bottom));
 text-align:center;-webkit-font-smoothing:antialiased}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-gap:18px;width:100%;max-width:440px}
-.badge{width:128px;height:128px;border-radius:50%;display:grid;place-items:center;
-background:#0e0f10;box-shadow:0 0 0 6px var(--a)}
-.badge svg{width:62px;height:62px}
+gap:20px;width:100%;max-width:440px}
+.mark{font-family:${DISPLAY};font-size:1.5rem;letter-spacing:.08em;line-height:1}
+.mark span{color:#d7ff00}
+h1{font-family:${DISPLAY};font-weight:400;font-size:clamp(1.9rem,8.5vw,2.5rem);line-height:1;
+letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
+.rule{width:56px;height:6px;background:var(--a)}
+.badge{width:clamp(130px,42vw,168px);aspect-ratio:1;border-radius:50%;border:4px solid var(--a);
+display:grid;place-items:center}
+.badge svg{width:46%;height:46%;fill:var(--a)}
 .icon{font-size:56px;line-height:1}
-h1{font-family:Anton,"Arial Narrow",Impact,sans-serif;font-weight:400;
-font-size:clamp(2.4rem,12vw,3.4rem);line-height:.95;text-transform:uppercase;letter-spacing:.01em}
-.booth{font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:.85rem}
-.tally{font-family:Anton,"Arial Narrow",Impact,sans-serif;font-size:clamp(3rem,15vw,4.1rem);line-height:1}
+.station{font-family:${DISPLAY};font-size:clamp(1.4rem,6.5vw,1.8rem);text-transform:uppercase;letter-spacing:.03em}
+.station-sub{font-size:.82rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;opacity:.72}
+.tally{font-family:${DISPLAY};font-size:clamp(2.4rem,12vw,3.2rem);line-height:1}
 .tally span{color:var(--a)}
-.label{font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.22em}
-.bar{width:100%;height:8px;border-radius:99px;background:#17181a;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:99px;background:#d7ff00}
+.tally-label{font-size:.74rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;opacity:.7;margin-top:4px}
 .sub{color:#9ea1a6;text-wrap:pretty}
-.btn{display:block;width:100%;padding:18px 20px;border-radius:999px;border:0;
-background:#d7ff00;color:#000;font-weight:700;font-size:.95rem;letter-spacing:.12em;
-text-transform:uppercase;text-decoration:none}
-footer{font-size:.8rem;color:#9ea1a6;max-width:440px;margin-top:16px}
+.btn{display:block;width:100%;max-width:400px;padding:19px 22px;border-radius:999px;border:0;
+background:#d7ff00;color:#000;font-weight:700;font-size:1rem;letter-spacing:.14em;
+text-transform:uppercase;text-decoration:none;cursor:pointer}
+footer{font-size:.78rem;color:#9ea1a6;max-width:440px}
 a.link{color:#d7ff00}
 `;
 
@@ -73,12 +77,20 @@ export function renderPage(o: PageOptions): string {
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#000000">
 <title>${escapeHtml(o.title)}</title>
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <style>${CSS}body{--a:${ACCENT[o.tone]}}</style>
 ${o.head ?? ""}
 </head><body>
+<div class="mark">HYRO<span>X</span></div>
 <main>${o.body}</main>
 ${o.footer ? `<footer>${o.footer}</footer>` : ""}
 </body></html>`;
+}
+
+/** The station's icon in a ringed badge: the same icon the stamp card's arc shows. */
+export function renderBadge(icon: IconName): string {
+  return `<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATHS[icon]}"/></svg></div>`;
 }
 
 /** A cached stamp page is a wrong stamp page. */

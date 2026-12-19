@@ -88,6 +88,11 @@ export async function findById(id: number): Promise<Attendee | null> {
   return rows[0] ? toAttendee(rows[0]) : null;
 }
 
+export async function findByRedeemCode(code: string): Promise<Attendee | null> {
+  const rows = await db()`select * from attendees where redeem_code = ${code.toUpperCase()}`;
+  return rows[0] ? toAttendee(rows[0]) : null;
+}
+
 export async function findByEmail(email: string): Promise<Attendee | null> {
   const rows = await db()`
     select * from attendees where lower(email) = lower(${email}) order by id limit 1`;
@@ -355,6 +360,39 @@ export async function searchAttendees(query: string, limit = 20): Promise<Attend
   return rows.map(toAttendee);
 }
 
+export interface GuestHistory {
+  visits: { boothId: number; createdAt: string; source: string; createdBy: string | null }[];
+  redemptions: { tierId: number; staffLabel: string; createdAt: string }[];
+  deviceFlags: number;
+}
+
+/** What crew see on a guest: when each stamp came in, and who gave which prize. */
+export async function guestHistory(attendeeId: number): Promise<GuestHistory> {
+  const sql = db();
+  const [visits, redemptions, flags] = await Promise.all([
+    sql`select booth_id, created_at, source, created_by from visits
+        where attendee_id = ${attendeeId} order by created_at`,
+    sql`select tier_id, staff_label, created_at from redemptions
+        where attendee_id = ${attendeeId} order by created_at`,
+    sql`select count(*)::int as n from events_log
+        where attendee_id = ${attendeeId} and kind = 'device-mismatch'`,
+  ]);
+  return {
+    visits: visits.map((r) => ({
+      boothId: Number(r.booth_id),
+      createdAt: new Date(String(r.created_at)).toISOString(),
+      source: String(r.source),
+      createdBy: r.created_by == null ? null : String(r.created_by),
+    })),
+    redemptions: redemptions.map((r) => ({
+      tierId: Number(r.tier_id),
+      staffLabel: String(r.staff_label),
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    })),
+    deviceFlags: Number(flags[0].n),
+  };
+}
+
 export async function setBoothFlags(
   id: number,
   flags: { isActive?: boolean; counts?: boolean },
@@ -378,8 +416,9 @@ export interface Dashboard {
   byBooth: { id: number; name: string; stamps: number; isActive: boolean; counts: boolean }[];
   histogram: { stamps: number; guests: number }[];
   tiers: (Tier & { claimed: number; codesLeft: number | null })[];
-  prompt: { views: number; copies: number; opens: number; guestsWhoOpened: number };
-  topPrompts: { title: string; booth: string; opens: number; copies: number }[];
+  /** Coach's card engagement (prompts table = card tips). */
+  prompt: { views: number; copies: number; guestsWhoViewed: number };
+  topPrompts: { title: string; booth: string; views: number; copies: number }[];
   recent: { kind: string; detail: unknown; createdAt: string }[];
 }
 
@@ -405,15 +444,14 @@ export async function dashboard(): Promise<Dashboard> {
     sql`select
           count(*) filter (where kind = 'view')::int as views,
           count(*) filter (where kind = 'copy')::int as copies,
-          count(*) filter (where kind = 'open')::int as opens,
-          count(distinct attendee_id) filter (where kind = 'open')::int as guests
+          count(distinct attendee_id)::int as guests
         from prompt_events`,
-    sql`select p.title, coalesce(b.name, 'Ultimate') as booth,
-          count(*) filter (where e.kind = 'open')::int as opens,
+    sql`select p.title, coalesce(b.name, 'Race-day plan') as booth,
+          count(*) filter (where e.kind = 'view')::int as views,
           count(*) filter (where e.kind = 'copy')::int as copies
         from prompt_events e join prompts p on p.id = e.prompt_id
         left join booths b on b.id = p.booth_id
-        group by p.id, b.name order by opens desc, copies desc limit 10`,
+        group by p.id, b.name order by views desc, copies desc limit 10`,
     sql`select kind, detail, created_at from events_log order by id desc limit 30`,
   ]);
 
@@ -436,13 +474,12 @@ export async function dashboard(): Promise<Dashboard> {
     prompt: {
       views: Number(promptTotals[0].views),
       copies: Number(promptTotals[0].copies),
-      opens: Number(promptTotals[0].opens),
-      guestsWhoOpened: Number(promptTotals[0].guests),
+      guestsWhoViewed: Number(promptTotals[0].guests),
     },
     topPrompts: top.map((r) => ({
       title: String(r.title),
       booth: String(r.booth),
-      opens: Number(r.opens),
+      views: Number(r.views),
       copies: Number(r.copies),
     })),
     recent: recent.map((r) => ({

@@ -1,90 +1,118 @@
--- Test data for the NTAG 215 floor test: 5 booths, 2 tags each (1 spare),
--- 3 prize tiers, 200 fake promo codes, and sample prompts in EN and ID.
--- Safe to run once; does nothing if booths already exist.
+-- HYROX test data: 5 stations, 2 tags each (1 spare), 3 prize tiers,
+-- 200 fake promo codes, and a coach's card per station in EN and ID.
+--
+-- Safe to run again. On a database that already has booths it renames them
+-- in place (by sort order), so tag codes and written NFC tags stay valid.
+-- Prizes and cards are only replaced while no guest has used them: run
+-- `npm run db:reset` first to clear guests.
 
 do $$
 begin
-  if exists (select 1 from booths) then
-    raise notice 'Seed skipped: booths already exist.';
-    return;
+  -- Stations -----------------------------------------------------------------
+  if not exists (select 1 from booths) then
+    insert into booths (name, blurb, sort) values
+      ('SkiErg',        '1,000 m',  1),
+      ('Sled Push',     '50 m',     2),
+      ('Rowing',        '1,000 m',  3),
+      ('Farmers Carry', '200 m',    4),
+      ('Wall Balls',    '100 reps', 5);
+
+    -- Two tags per station: the one in use and a spare. Codes are random.
+    insert into tags (booth_id, code, label)
+    select b.id, substr(md5(gen_random_uuid()::text), 1, 16), b.name || ' · ' || t.l
+    from booths b cross join (values ('tag A'), ('tag B (spare)')) as t (l);
+  else
+    update booths b set name = v.name, blurb = v.blurb
+    from (values
+      (1, 'SkiErg',        '1,000 m'),
+      (2, 'Sled Push',     '50 m'),
+      (3, 'Rowing',        '1,000 m'),
+      (4, 'Farmers Carry', '200 m'),
+      (5, 'Wall Balls',    '100 reps')
+    ) as v (sort, name, blurb)
+    where b.sort = v.sort;
+
+    update tags t
+    set label = b.name || case when t.label like '%spare%' then ' · tag B (spare)' else ' · tag A' end
+    from booths b where b.id = t.booth_id;
   end if;
 
-  insert into booths (name, blurb, sort) values
-    ('Plan with Gemini',   'Trips, days and to-do lists, planned in seconds.', 1),
-    ('Create with Gemini', 'Images, captions and ideas from a single prompt.', 2),
-    ('Learn with Gemini',  'Any topic, explained your way.',                   3),
-    ('Work with Gemini',   'Emails, notes and reports, done faster.',          4),
-    ('Grow with Gemini',   'Help for small businesses (UMKM).',                5);
+  -- Prizes -------------------------------------------------------------------
+  if exists (select 1 from redemptions) then
+    raise notice 'Prizes kept: some were already given. Run db:reset first to replace them.';
+  else
+    delete from promo_codes;
+    delete from reward_tiers;
+    insert into reward_tiers (threshold, name, kind, stock) values
+      (2, 'HYROX sweatband',              'physical',   300),
+      (4, 'HYROX gym towel',              'physical',   150),
+      (5, '10% off your next HYROX race', 'promo_code', null);
 
-  -- Two tags per booth: the one in use and a spare. Codes are random.
-  insert into tags (booth_id, code, label)
-  select b.id, substr(md5(gen_random_uuid()::text), 1, 16), b.name || ' · ' || t.l
-  from booths b cross join (values ('tag A'), ('tag B (spare)')) as t (l);
+    -- Fake codes for testing. Replace with real codes before the event.
+    insert into promo_codes (tier_id, code)
+    select (select id from reward_tiers where kind = 'promo_code'),
+           'TEST-RACE-' || lpad(g::text, 4, '0')
+    from generate_series(1, 200) g;
+  end if;
 
-  insert into reward_tiers (threshold, name, kind, stock) values
-    (2, 'Prize A',                     'physical',   300),
-    (4, 'Prize B',                     'physical',   150),
-    (5, 'Gemini Pro for 7 days',       'promo_code', null);
+  -- Coach's cards ------------------------------------------------------------
+  -- Each stamp unlocks its station's card: technique, a target, a drill.
+  -- The race-day plan (booth_id null) unlocks on a full card.
+  -- Placeholders until a coach checks them.
+  if exists (select 1 from prompt_events) then
+    raise notice 'Cards kept: guests already opened some. Run db:reset first to replace them.';
+  else
+    delete from prompts;
 
-  -- Fake codes for testing. Replace with Google's real codes before the event.
-  insert into promo_codes (tier_id, code)
-  select (select id from reward_tiers where kind = 'promo_code'),
-         'TEST-PRO-' || lpad(g::text, 4, '0')
-  from generate_series(1, 200) g;
+    insert into prompts (booth_id, lang, title, body, sort)
+    select b.id, p.lang, p.title, p.body, p.sort
+    from (values
+      (1, 'en', 'Technique', 'Drive with your legs and hips first, then pull with your arms. Hinge at the hips, keep your arms long at the top, and finish with your hands by your thighs. Set the damper around 5–7.', 1),
+      (1, 'en', 'Your target', 'A solid first-race target is 4:30–5:30 for 1,000 m. Start at a pace you could hold for 10 minutes, not your sprint pace: the run after it hurts more than you think.', 2),
+      (1, 'en', 'Train it', '5 × 250 m hard, 1 min rest. Hold the same split every round. Do it once a week for 4 weeks and watch the split drop.', 3),
+      (1, 'id', 'Teknik', 'Dorong dulu dengan kaki dan pinggul, baru tarik dengan lengan. Tekuk di pinggul, luruskan lengan di atas, dan akhiri dengan tangan di samping paha. Atur damper sekitar 5–7.', 1),
+      (1, 'id', 'Target kamu', 'Target yang bagus untuk race pertama: 4:30–5:30 untuk 1.000 m. Mulai dengan pace yang bisa kamu tahan 10 menit, bukan pace sprint: lari setelahnya lebih berat dari yang kamu kira.', 2),
+      (1, 'id', 'Latihan', '5 × 250 m kencang, istirahat 1 menit. Jaga split yang sama di setiap ronde. Lakukan seminggu sekali selama 4 minggu dan lihat split-mu turun.', 3),
+
+      (2, 'en', 'Technique', 'Stay low, arms locked or bent with your hands high on the poles. Take short, fast steps on the balls of your feet. Keep it moving: restarting a stopped sled costs the most energy. Open division: 152 kg men, 102 kg women, sled included.', 1),
+      (2, 'en', 'Your target', 'Finish all 4 × 12.5 m lengths without stopping. A steady 2:30–4:00 is a good first-race goal. Slow and never stopping beats sprints with long breaks.', 2),
+      (2, 'en', 'Train it', 'Heavy sled or prowler: 6 × 15 m, 90 s rest. No sled? Do 3 × 20 walking lunges plus 3 × 30 s wall sits.', 3),
+      (2, 'id', 'Teknik', 'Badan rendah, lengan lurus atau ditekuk dengan tangan tinggi di tiang. Langkah pendek dan cepat dengan ujung kaki. Terus bergerak: mendorong ulang sled yang berhenti paling menguras tenaga. Divisi Open: 152 kg pria, 102 kg wanita, termasuk sled.', 1),
+      (2, 'id', 'Target kamu', 'Selesaikan 4 × 12,5 m tanpa berhenti. 2:30–4:00 yang stabil adalah target bagus untuk race pertama. Pelan tapi tidak berhenti lebih baik daripada sprint dengan jeda panjang.', 2),
+      (2, 'id', 'Latihan', 'Sled atau prowler berat: 6 × 15 m, istirahat 90 detik. Tidak ada sled? Lakukan 3 × 20 walking lunge plus 3 × 30 detik wall sit.', 3),
+
+      (3, 'en', 'Technique', 'On the drive: legs, then body, then arms. On the way back: arms, body, then legs. Push with your legs, where most of the power comes from. Keep a steady 24–28 strokes a minute.', 1),
+      (3, 'en', 'Your target', '4:00–5:00 for 1,000 m is a strong first-race goal. Row at a pace where you can still talk in short sentences.', 2),
+      (3, 'en', 'Train it', '4 × 500 m at your target race pace, 90 s rest. Add 1 round each week.', 3),
+      (3, 'id', 'Teknik', 'Saat menarik: kaki, lalu badan, lalu lengan. Saat kembali: lengan, badan, lalu kaki. Dorong dengan kaki, sumber sebagian besar tenaga. Jaga ritme stabil 24–28 kayuhan per menit.', 1),
+      (3, 'id', 'Target kamu', '4:00–5:00 untuk 1.000 m adalah target kuat untuk race pertama. Mendayunglah di pace yang masih memungkinkanmu bicara dengan kalimat pendek.', 2),
+      (3, 'id', 'Latihan', '4 × 500 m di target pace race, istirahat 90 detik. Tambah 1 ronde setiap minggu.', 3),
+
+      (4, 'en', 'Technique', 'Stand tall, shoulders back and down, grip the handles in the middle. Walk with short, quick steps and keep breathing. Open division: 2 × 24 kg men, 2 × 16 kg women.', 1),
+      (4, 'en', 'Your target', 'Carry all 200 m without putting the weights down. Grip gives out first for most people, so set the weights down for 5 seconds before your grip fails, not after.', 2),
+      (4, 'en', 'Train it', 'Heavy carries: 4 × 50 m, 60 s rest. Finish with 3 × 30 s dead hangs from a pull-up bar to build grip.', 3),
+      (4, 'id', 'Teknik', 'Berdiri tegak, bahu ke belakang dan turun, genggam pegangan di tengah. Jalan dengan langkah pendek dan cepat, dan tetap bernapas. Divisi Open: 2 × 24 kg pria, 2 × 16 kg wanita.', 1),
+      (4, 'id', 'Target kamu', 'Bawa sejauh 200 m tanpa meletakkan beban. Genggaman biasanya habis duluan, jadi letakkan beban 5 detik sebelum genggamanmu habis, bukan sesudahnya.', 2),
+      (4, 'id', 'Latihan', 'Carry berat: 4 × 50 m, istirahat 60 detik. Tutup dengan 3 × 30 detik dead hang di pull-up bar untuk melatih genggaman.', 3),
+
+      (5, 'en', 'Technique', 'Squat below parallel, then drive up and use that power to throw: let your legs do the work, not your arms. Catch the ball high and go straight into the next squat. Open division: 6 kg to 3 m men, 4 kg to 2.7 m women.', 1),
+      (5, 'en', 'Your target', 'Plan your sets before you start: 10 sets of 10 with 5-breath breaks is a good first-race plan. Planned breaks beat failed reps.', 2),
+      (5, 'en', 'Train it', 'EMOM for 10 min: 12 wall balls at the start of every minute. When that feels easy, go to 15.', 3),
+      (5, 'id', 'Teknik', 'Squat sampai di bawah paralel, lalu dorong ke atas dan pakai tenaga itu untuk melempar: biarkan kaki yang bekerja, bukan lengan. Tangkap bola di atas dan langsung masuk ke squat berikutnya. Divisi Open: 6 kg ke 3 m pria, 4 kg ke 2,7 m wanita.', 1),
+      (5, 'id', 'Target kamu', 'Rencanakan set sebelum mulai: 10 set × 10 dengan jeda 5 napas adalah rencana bagus untuk race pertama. Jeda yang direncanakan lebih baik daripada repetisi yang gagal.', 2),
+      (5, 'id', 'Latihan', 'EMOM 10 menit: 12 wall ball di awal setiap menit. Kalau sudah terasa mudah, naikkan ke 15.', 3)
+    ) as p (booth_sort, lang, title, body, sort)
+    join booths b on b.sort = p.booth_sort;
+
+    insert into prompts (booth_id, lang, title, body, sort) values
+      (null, 'en', 'The race at a glance', '8 × 1 km runs, each followed by a station: SkiErg, Sled Push, Sled Pull, Burpee Broad Jumps, Rowing, Farmers Carry, Sandbag Lunges, Wall Balls. Most of the race is running, so pace the runs, not the stations.', 1),
+      (null, 'en', 'Pace the runs', 'Run the first 1 km slower than you want to. Aim for even splits: your last run should be as fast as your first. Know your easy 1 km pace and stick to it.', 2),
+      (null, 'en', 'Win the Roxzone', 'The Roxzone is the transition area between the runs and the stations. Walk in fast, get your breath back, and go straight to your lane. First-timers often lose more time here than on the stations.', 3),
+      (null, 'en', '4-week starter plan', '3 days a week. Day 1: 5 × 1 km runs, 2 min rest. Day 2: station circuit of 500 m row, 20 wall balls and 50 m carry, 4 rounds. Day 3: 30–40 min easy run. Add 1 round or 5 minutes each week.', 4),
+      (null, 'id', 'Gambaran race', '8 × lari 1 km, masing-masing diikuti satu station: SkiErg, Sled Push, Sled Pull, Burpee Broad Jump, Rowing, Farmers Carry, Sandbag Lunge, Wall Ball. Sebagian besar race adalah lari, jadi atur pace larimu, bukan station-nya.', 1),
+      (null, 'id', 'Atur pace lari', 'Lari 1 km pertama lebih pelan dari yang kamu mau. Usahakan split yang rata: lari terakhirmu harus secepat lari pertama. Kenali pace santai 1 km-mu dan pegang terus.', 2),
+      (null, 'id', 'Kuasai Roxzone', 'Roxzone adalah area transisi antara lari dan station. Masuk dengan jalan cepat, atur napas, dan langsung ke lane-mu. Peserta pertama sering kehilangan lebih banyak waktu di sini daripada di station.', 3),
+      (null, 'id', 'Rencana awal 4 minggu', '3 hari seminggu. Hari 1: 5 × lari 1 km, istirahat 2 menit. Hari 2: sirkuit station berisi row 500 m, 20 wall ball dan carry 50 m, 4 ronde. Hari 3: lari santai 30–40 menit. Tambah 1 ronde atau 5 menit setiap minggu.', 4);
+  end if;
 end;
 $$;
-
--- Sample prompts. Placeholders until the client's prompts are approved.
-insert into prompts (booth_id, lang, title, body, sort)
-select b.id, p.lang, p.title, p.body, p.sort
-from (values
-  (1, 'en', 'Weekend in Bandung', 'Plan a 2-day weekend in Bandung for two friends on a budget of Rp 1.5 million. Include food, one nature spot and how to get around.', 1),
-  (1, 'en', 'Tame my to-do list', 'Here is my to-do list for this week: [paste list]. Sort it by urgency, and tell me what I can drop or delegate.', 2),
-  (1, 'en', 'Pack for the trip', 'Make a packing list for 3 days in Bali in the rainy season. Group it by bag.', 3),
-  (1, 'id', 'Akhir pekan di Bandung', 'Rencanakan akhir pekan 2 hari di Bandung untuk dua orang teman dengan budget Rp 1,5 juta. Sertakan kuliner, satu tempat wisata alam, dan cara berkeliling.', 1),
-  (1, 'id', 'Rapikan daftar tugas', 'Ini daftar tugas saya minggu ini: [tempel daftar]. Urutkan berdasarkan yang paling mendesak, dan beri tahu mana yang bisa saya lewati atau delegasikan.', 2),
-  (1, 'id', 'Daftar bawaan liburan', 'Buatkan daftar barang bawaan untuk 3 hari di Bali saat musim hujan. Kelompokkan per tas.', 3),
-
-  (2, 'en', 'Me, as a poster', 'Create an image of a retro travel poster of Jakarta at sunset, in bold flat colours.', 1),
-  (2, 'en', 'Caption it', 'Write 5 short Instagram captions for a photo of my morning coffee. Make one funny and one poetic.', 2),
-  (2, 'en', 'Story starter', 'Give me 3 opening lines for a short story set in a night market in Yogyakarta.', 3),
-  (2, 'id', 'Poster versi saya', 'Buat gambar poster wisata gaya retro tentang Jakarta saat matahari terbenam, dengan warna-warna flat yang berani.', 1),
-  (2, 'id', 'Bikin caption', 'Tulis 5 caption Instagram singkat untuk foto kopi pagi saya. Satu yang lucu dan satu yang puitis.', 2),
-  (2, 'id', 'Awal cerita', 'Beri saya 3 kalimat pembuka untuk cerita pendek berlatar pasar malam di Yogyakarta.', 3),
-
-  (3, 'en', 'Explain it like I am 12', 'Explain how AI models like Gemini learn, as if I am 12 years old. Use one everyday example.', 1),
-  (3, 'en', 'Quiz me', 'Quiz me with 5 multiple-choice questions on Indonesian history. Tell me the answers after I reply.', 2),
-  (3, 'en', '30-day study plan', 'Make a 30-day plan to learn basic Japanese in 20 minutes a day.', 3),
-  (3, 'id', 'Jelaskan untuk anak 12 tahun', 'Jelaskan cara model AI seperti Gemini belajar, seolah-olah saya berumur 12 tahun. Pakai satu contoh sehari-hari.', 1),
-  (3, 'id', 'Kuis saya', 'Beri saya kuis 5 soal pilihan ganda tentang sejarah Indonesia. Beri tahu jawabannya setelah saya menjawab.', 2),
-  (3, 'id', 'Rencana belajar 30 hari', 'Buat rencana 30 hari untuk belajar bahasa Jepang dasar, 20 menit per hari.', 3),
-
-  (4, 'en', 'Polite but firm email', 'Write a polite but firm email to a client whose payment is 2 weeks late. Keep it under 120 words.', 1),
-  (4, 'en', 'Meeting to actions', 'Turn these meeting notes into a list of action items with owners and deadlines: [paste notes].', 2),
-  (4, 'en', 'Slide outline', 'Outline a 6-slide presentation on why our team should adopt AI tools, with one key message per slide.', 3),
-  (4, 'id', 'Email sopan tapi tegas', 'Tulis email yang sopan tapi tegas kepada klien yang pembayarannya terlambat 2 minggu. Maksimal 120 kata.', 1),
-  (4, 'id', 'Notulen jadi tindakan', 'Ubah catatan rapat ini menjadi daftar tindakan lengkap dengan penanggung jawab dan tenggat waktu: [tempel catatan].', 2),
-  (4, 'id', 'Kerangka presentasi', 'Buat kerangka presentasi 6 slide tentang mengapa tim kami perlu memakai alat AI, satu pesan utama per slide.', 3),
-
-  (5, 'en', 'Price my product', 'I sell homemade sambal in 150 g jars. Ingredients cost Rp 12,000 per jar. Suggest a price and explain why.', 1),
-  (5, 'en', 'Reply to customers', 'Write 5 friendly WhatsApp replies for common customer questions at my small coffee shop.', 2),
-  (5, 'en', 'Product description', 'Write a short, catchy marketplace description for a batik tote bag, in 3 sentences.', 3),
-  (5, 'id', 'Tentukan harga produk', 'Saya menjual sambal rumahan dalam toples 150 g. Biaya bahan Rp 12.000 per toples. Sarankan harga jual dan jelaskan alasannya.', 1),
-  (5, 'id', 'Balas pelanggan', 'Tulis 5 balasan WhatsApp yang ramah untuk pertanyaan pelanggan yang sering muncul di kedai kopi kecil saya.', 2),
-  (5, 'id', 'Deskripsi produk', 'Tulis deskripsi produk marketplace yang singkat dan menarik untuk tas tote batik, dalam 3 kalimat.', 3)
-) as p (booth_sort, lang, title, body, sort)
-join booths b on b.sort = p.booth_sort
-where not exists (select 1 from prompts);
-
--- The Ultimate Prompt Bank (booth_id null): multi-step prompts.
-insert into prompts (booth_id, lang, title, body, sort)
-select null, p.lang, p.title, p.body, p.sort
-from (values
-  ('en', 'Launch plan in one chat', 'I want to start selling [product] online. Step 1: ask me 5 questions about my business. Step 2: write a 4-week launch plan. Step 3: draft my first 3 social posts.', 1),
-  ('en', 'Research, then decide', 'Research the pros and cons of buying vs leasing a motorbike in Jakarta. Then give me a recommendation for someone who rides 30 km a day.', 2),
-  ('en', 'Learn anything in a week', 'Be my tutor for [topic] for 7 days. Each day give me one lesson, one exercise and one question to check I understood.', 3),
-  ('id', 'Rencana peluncuran dalam satu chat', 'Saya ingin mulai menjual [produk] secara online. Langkah 1: ajukan 5 pertanyaan tentang bisnis saya. Langkah 2: buat rencana peluncuran 4 minggu. Langkah 3: tulis 3 postingan media sosial pertama saya.', 1),
-  ('id', 'Riset dulu, baru putuskan', 'Riset kelebihan dan kekurangan membeli vs menyewa motor di Jakarta. Lalu beri rekomendasi untuk orang yang berkendara 30 km per hari.', 2),
-  ('id', 'Belajar apa saja dalam seminggu', 'Jadilah tutor saya untuk [topik] selama 7 hari. Setiap hari beri satu pelajaran, satu latihan, dan satu pertanyaan untuk mengecek pemahaman saya.', 3)
-) as p (lang, title, body, sort)
-where not exists (select 1 from prompts where booth_id is null);

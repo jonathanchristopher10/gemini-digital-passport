@@ -1,37 +1,39 @@
 import { dashboard } from "@/lib/queries.ts";
+import { clock } from "@/lib/time.ts";
 
+import { requireStaff } from "../session.ts";
+import { StaffBar } from "../staff-bar.tsx";
 import { boothFlagAction, tierActiveAction } from "./actions.ts";
 
 export const dynamic = "force-dynamic";
 
-/** Live numbers for the coordinator. Refreshes every 20 seconds. */
+/** Live numbers for admins. Refreshes every 20 seconds. */
 export default async function DashboardPage() {
+  const session = await requireStaff(["admin"]);
   const d = await dashboard();
-  const promptsPerGuest = d.attendees ? (d.prompt.opens / d.attendees).toFixed(2) : "0";
+  const complete = d.histogram.filter((h) => h.stamps >= d.byBooth.filter((b) => b.counts).length).reduce((n, h) => n + h.guests, 0);
 
   return (
     <main className="page wide">
       <meta httpEquiv="refresh" content="20" />
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ fontSize: "1.7rem" }}>Dashboard</h1>
-        <a href="/staff/redeem">Prize desk</a>
-      </div>
+      <StaffBar session={session} current="dashboard" />
+      <h1 style={{ fontSize: "2rem" }}>Dashboard</h1>
 
       <div className="grid">
         <Stat label="Guests registered" value={d.attendees} />
         <Stat label="Stamps given" value={d.stamps} />
-        <Stat label="Prompts opened in Gemini" value={d.prompt.opens} />
-        <Stat label="Prompt copies / views" value={`${d.prompt.copies} / ${d.prompt.views}`} />
-        <Stat label="Guests who opened a prompt" value={d.prompt.guestsWhoOpened} />
-        <Stat label="Opens per guest" value={promptsPerGuest} />
+        <Stat label="Cards complete" value={complete} />
+        <Stat label="Prizes given" value={d.tiers.reduce((n, t) => n + t.claimed, 0)} />
+        <Stat label="Coach's card tips viewed" value={d.prompt.views} />
+        <Stat label="Guests who opened a card" value={d.prompt.guestsWhoViewed} />
       </div>
 
       <section className="card">
-        <h2>Booths</h2>
+        <h2>Stations</h2>
         <table>
           <thead>
             <tr>
-              <th>Booth</th>
+              <th>Station</th>
               <th>Stamps</th>
               <th>Giving stamps</th>
               <th>Counts toward card</th>
@@ -53,7 +55,7 @@ export default async function DashboardPage() {
           </tbody>
         </table>
         <p className="small muted">
-          Off: the booth stops giving stamps. Dropped: it no longer counts for anyone, so nobody is stuck one
+          Off: the station stops giving stamps. Dropped: it no longer counts for anyone, so nobody is stuck one
           stamp short.
         </p>
       </section>
@@ -109,13 +111,13 @@ export default async function DashboardPage() {
       </div>
 
       <section className="card">
-        <h2>Top prompts</h2>
+        <h2>Most-read tips</h2>
         <table>
           <thead>
             <tr>
-              <th>Prompt</th>
-              <th>Booth</th>
-              <th>Opens</th>
+              <th>Tip</th>
+              <th>Station</th>
+              <th>Views</th>
               <th>Copies</th>
             </tr>
           </thead>
@@ -124,7 +126,7 @@ export default async function DashboardPage() {
               <tr key={i}>
                 <td>{p.title}</td>
                 <td>{p.booth}</td>
-                <td>{p.opens}</td>
+                <td>{p.views}</td>
                 <td>{p.copies}</td>
               </tr>
             ))}
@@ -138,7 +140,7 @@ export default async function DashboardPage() {
           <tbody>
             {d.recent.map((e, i) => (
               <tr key={i}>
-                <td className="small muted">{new Date(e.createdAt).toLocaleTimeString()}</td>
+                <td className="small muted">{clock(e.createdAt)}</td>
                 <td>{e.kind}</td>
                 <td className="small muted">{e.detail ? JSON.stringify(e.detail) : ""}</td>
               </tr>

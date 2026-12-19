@@ -4,47 +4,68 @@ import { useEffect, useRef, useState } from "react";
 
 import { t, type Lang } from "@/lib/i18n.ts";
 
-import { Sparkle } from "../../sparkle.tsx";
-import { PromptCard } from "./prompt-card.tsx";
+import { LockIcon } from "../../ui.tsx";
+import { BoothArc } from "./booth-arc.tsx";
 
-interface PromptItem {
+interface Tip {
   id: number;
   title: string;
   body: string;
 }
 
-export interface BoothTile {
+export interface StationTile {
   id: number;
   name: string;
+  blurb: string | null;
   stamped: boolean;
-  prompts: PromptItem[];
+  tips: Tip[];
 }
 
-type Open = number | "ultimate" | null;
+type Open = number | "plan" | null;
+
+/** Views and copies are counted (content engagement). sendBeacon survives navigation. */
+function track(promptId: number, kind: "view" | "copy") {
+  const body = JSON.stringify({ promptId, kind });
+  try {
+    if (navigator.sendBeacon?.("/api/prompt-event", body)) return;
+  } catch {
+    // fall through to fetch
+  }
+  void fetch("/api/prompt-event", { method: "POST", body, keepalive: true }).catch(() => {});
+}
 
 /**
- * The stamp grid. Each stamp is a button: tapping it opens that booth's
- * Gemini prompts in a bottom sheet. A 6th tile holds the Ultimate Prompt
- * Bank, unlocked by a full card. A tapped-in guest lands here with ?open=<booth>
- * so the new prompts are the first thing they see.
+ * Progress arc + tally + race-day plan, and the bottom sheet that shows a
+ * station's coach's card. A guest who just tapped a tag lands here with
+ * ?open=<station> so the new card is the first thing they see.
  */
 export function StampBoard({
-  booths,
-  ultimate,
+  stations,
+  plan,
+  done,
+  total,
   complete,
   initialOpen,
   lang,
 }: {
-  booths: BoothTile[];
-  ultimate: PromptItem[];
+  stations: StationTile[];
+  plan: Tip[];
+  done: number;
+  total: number;
   complete: boolean;
   initialOpen: Open;
   lang: Lang;
 }) {
-  const text = t(lang);
-  const labels = { copy: text.copy, copied: text.copied, open: text.openGemini };
+  const s = t(lang);
   const [open, setOpen] = useState<Open>(initialOpen);
   const dialog = useRef<HTMLDialogElement>(null);
+  const viewed = useRef(new Set<number>());
+
+  const station = typeof open === "number" ? stations.find((b) => b.id === open) : undefined;
+  const title = open === "plan" ? s.racePlan : (station?.name ?? "");
+  const items = open === "plan" ? (complete ? plan : []) : station?.stamped ? station.tips : [];
+  const locked =
+    open === "plan" ? (complete ? null : s.racePlanLocked) : station?.stamped ? null : s.stationLocked;
 
   useEffect(() => {
     const d = dialog.current;
@@ -52,6 +73,16 @@ export function StampBoard({
     if (open !== null && !d.open) d.showModal();
     if (open === null && d.open) d.close();
   }, [open]);
+
+  // Count each tip once per page view, when its sheet is shown.
+  useEffect(() => {
+    for (const item of items) {
+      if (!viewed.current.has(item.id)) {
+        viewed.current.add(item.id);
+        track(item.id, "view");
+      }
+    }
+  }, [items]);
 
   // Drop ?open= from the address so a reload doesn't reopen the sheet.
   useEffect(() => {
@@ -62,41 +93,41 @@ export function StampBoard({
     }
   }, []);
 
-  const booth = typeof open === "number" ? booths.find((b) => b.id === open) : undefined;
-  const title = open === "ultimate" ? text.ultimate : (booth?.name ?? "");
-  const items = open === "ultimate" ? (complete ? ultimate : []) : booth?.stamped ? booth.prompts : [];
-  const locked =
-    open === "ultimate" ? (complete ? null : text.ultimateLocked) : booth?.stamped ? null : text.boothLocked;
-
   return (
     <>
-      <div className="stamps">
-        {booths.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            className={b.stamped ? "stamp on" : "stamp"}
-            aria-haspopup="dialog"
-            onClick={() => setOpen(b.id)}
-          >
-            {b.stamped ? <Sparkle size={26} /> : null}
-            <span>{b.name}</span>
-            {b.stamped && b.prompts.length > 0 ? <small>{text.promptCount(b.prompts.length)}</small> : null}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={complete ? "stamp ultimate on" : "stamp ultimate"}
-          aria-haspopup="dialog"
-          onClick={() => setOpen("ultimate")}
-        >
-          <span aria-hidden="true" style={{ fontSize: "1.4rem", lineHeight: 1 }}>
-            {complete ? "✦" : "🔒"}
-          </span>
-          <span>{text.ultimate}</span>
-          {complete && ultimate.length > 0 ? <small>{text.promptCount(ultimate.length)}</small> : null}
-        </button>
+      <BoothArc stations={stations} onOpen={setOpen} />
+
+      <div className="tally">
+        <p className="tally-count">
+          {done}
+          <span className="tally-slash">/</span>
+          {total}
+        </p>
+        <p className="tally-label">{s.stationsCompleted(done)}</p>
       </div>
+
+      <p className="hint">
+        {done > 0 ? s.tapStationHint : s.firstStampHint}
+        {complete ? null : (
+          <>
+            <br />
+            {s.nfcHelp}
+          </>
+        )}
+      </p>
+
+      <button
+        type="button"
+        className={complete ? "plan-btn on" : "plan-btn"}
+        aria-haspopup="dialog"
+        onClick={() => setOpen("plan")}
+      >
+        <span>
+          {s.racePlan}
+          <small>{complete ? s.cardCount(plan.length) : s.racePlanLocked}</small>
+        </span>
+        {complete ? <span aria-hidden="true">→</span> : <LockIcon />}
+      </button>
 
       <dialog
         ref={dialog}
@@ -109,18 +140,56 @@ export function StampBoard({
         }}
       >
         <div className="sheet-head">
-          <h2>{open === "ultimate" ? <span className="grad-text">{title}</span> : title}</h2>
-          <button type="button" className="sheet-close" aria-label={text.close} onClick={() => setOpen(null)}>
+          <div>
+            <p className="eyebrow">{open === "plan" ? s.challengeComplete : s.coachCard}</p>
+            <h2>{title}</h2>
+            {station?.blurb ? <p className="small muted">{station.blurb}</p> : null}
+          </div>
+          <button type="button" className="sheet-close" aria-label={s.close} onClick={() => setOpen(null)}>
             ✕
           </button>
         </div>
         <div className="sheet-body">
-          {locked ? <p className="muted">🔒 {locked}</p> : null}
+          {locked ? (
+            <p className="notice warn">
+              <span className="row">
+                <LockIcon /> {locked}
+              </span>
+            </p>
+          ) : null}
           {items.map((x) => (
-            <PromptCard key={x.id} id={x.id} title={x.title} body={x.body} labels={labels} />
+            <TipCard key={x.id} tip={x} copy={s.copy} copied={s.copied} />
           ))}
         </div>
       </dialog>
     </>
+  );
+}
+
+function TipCard({ tip, copy, copied }: { tip: Tip; copy: string; copied: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <article className="tip">
+      <div className="tip-head">
+        <span className="tip-title">{tip.title}</span>
+        <button
+          type="button"
+          className="tip-copy"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(`${tip.title}: ${tip.body}`);
+              setDone(true);
+              setTimeout(() => setDone(false), 1800);
+            } catch {
+              // Clipboard blocked: nothing to do.
+            }
+            track(tip.id, "copy");
+          }}
+        >
+          {done ? copied : copy}
+        </button>
+      </div>
+      <p>{tip.body}</p>
+    </article>
   );
 }

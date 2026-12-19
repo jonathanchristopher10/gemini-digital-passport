@@ -6,8 +6,8 @@ import { findByToken, redeem, tiers } from "@/lib/queries.ts";
 import { isValidToken } from "@/lib/token.ts";
 
 /**
- * The guest reveals their own digital code (e.g. Gemini Pro). Physical
- * prizes are only given at the prize desk, never here.
+ * The guest reveals their own digital code (e.g. a race discount). Physical
+ * prizes are only marked as given by prize crew, never here.
  */
 export async function claimCodeAction(form: FormData): Promise<void> {
   const token = String(form.get("token") ?? "");

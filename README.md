@@ -1,13 +1,32 @@
-# Gemini Digital Passport
+# Digital Passport (HYROX version for now)
 
-Guests at a Google Gemini event collect a stamp at each booth: an usher taps
-an NFC card on the guest's phone. There's no app and no password. Each stamp
-unlocks Gemini prompts, prizes unlock along the way, and a full card unlocks
-the Ultimate Prompt Bank. It must handle **20,000 to 30,000 guests**. The main
-number the client cares about is **prompt count**.
+Guests collect a stamp at each station by tapping their phone on an NFC tag.
+There's no app and no password. Each stamp unlocks that station's **coach's
+card** (technique, a target, a drill), prizes unlock at 2, 4 and 5 stamps,
+and a full card unlocks the **race-day plan**. It must handle **20,000 to
+30,000 guests**.
 
-Status: first build done for the NTAG 215 test. It runs locally and has been
-checked in the browser. The Supabase test project is set up. Not deployed yet.
+The look mirrors the earlier PUMA HYROX prototype, without the PUMA logo. It
+started as a Google Gemini pitch: the plan below and
+[GEMINI-PROMPT-GROWTH.md](GEMINI-PROMPT-GROWTH.md) still describe that
+version. Swapping the content back is a seed change (`supabase/seed.sql`) plus
+the text in `lib/i18n.ts`.
+
+Status: built for the NTAG 215 test, runs locally, checked in the browser.
+The Supabase test project is set up. Not deployed yet.
+
+## Who uses what
+
+| Who | Where | What they can do |
+| --- | --- | --- |
+| Guest | `/` → `/register` → `/p/<token>` | Collect stamps, read coach's cards, see prizes, show their QR |
+| Station crew | `/staff` (`BOOTH_PASSCODE` + their station) | Look up any guest; add **their own station's** stamp when a tag or phone fails (scan the guest's QR) |
+| Prize crew | `/staff` (`PRIZE_PASSCODE`) | Look up any guest; mark prizes as given (once per prize) |
+| Admin | `/staff` (`ADMIN_PASSCODE`) | Everything above for any station, plus `/staff/dashboard` |
+
+Every staff page has the same top bar (Find guest, Dashboard for admins, Sign
+out) and a back link. The guest's QR opens `/staff/g/<card code>`: a crew
+phone camera goes straight to that guest (after sign-in).
 
 ## Run it locally
 
@@ -23,15 +42,15 @@ npm run tags                   # prints the 10 tag links
 npm run dev                    # http://localhost:3000
 ```
 
-- **Staff:** `/staff/login`. `STAFF_PASSCODE` opens the prize desk;
-  `ADMIN_PASSCODE` also opens the dashboard.
+- **Staff:** `/staff/login` with `BOOTH_PASSCODE`, `PRIZE_PASSCODE` or
+  `ADMIN_PASSCODE` (see "Who uses what").
 - **Email:** with no `RESEND_API_KEY`, login links are printed in the dev
   server's log instead of sent.
 - **Test mode** (`SHOW_LOGIN_LINKS=1`):
-  - Login links show on screen as an "Open the passport" button, so nobody
+  - Login links show on screen as an "Open the stamp card" button, so nobody
     waits for email.
   - The login-link rate limits are off.
-  - The passport gets a "Start over as a new guest" button, for testing
+  - The stamp card gets a "Start over as a new guest" button, for testing
     again from 0/5.
   - It's also fine on a Vercel preview. Vercel production ignores it, but
     still never set it there.
@@ -44,6 +63,9 @@ npm run dev                    # http://localhost:3000
   - `npm run test:race` runs the double-count tests.
   - `npm run seed:load` adds 30k fake guests. Test databases only.
   - `npm run db:reset` clears every guest and stamp, and keeps booths and tags.
+  - `npm run db:seed` is safe to re-run: it renames booths in place (tag
+    codes stay valid) and replaces prizes and cards while no guest has used
+    them.
 
 ## Documents
 

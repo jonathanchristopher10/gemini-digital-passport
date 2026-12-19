@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 
 import { t, type Lang } from "@/lib/i18n.ts";
 
+import { ArrowIcon, LockIcon } from "../ui.tsx";
 import { registerAction, type RegisterState } from "./actions.ts";
 
 /** Reads (or creates) this browser's device id for the soft device check. */
@@ -33,11 +34,11 @@ export function TestModeLink({ href }: { href: string | null }) {
         <>
           <span>No email needed. This button only shows in test mode.</span>
           <a className="btn small" href={href}>
-            Open the passport
+            Open the stamp card
           </a>
         </>
       ) : (
-        <span>No passport uses that email.</span>
+        <span>No stamp card uses that email.</span>
       )}
     </div>
   );
@@ -50,31 +51,47 @@ export function RegisterForm({ lang }: { lang: Lang }) {
 
   if (state.sentTo) {
     return (
-      <div className="notice">
+      <div className="form-card">
         <h2>{s.alreadyTitle}</h2>
-        <p>{s.alreadyBody(state.sentTo)}</p>
+        <p className="muted">{s.alreadyBody(state.sentTo)}</p>
         {state.devLink ? <TestModeLink href={state.devLink} /> : null}
       </div>
     );
   }
 
   return (
-    <form action={action}>
+    <form action={action} className="form-card">
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="did" value={did} />
-      <label>
-        {s.name}
-        <input name="name" autoComplete="name" required maxLength={80} />
+      <label className="field">
+        <span className="field-label">{s.name}</span>
+        <input
+          name="name"
+          autoComplete="name"
+          required
+          maxLength={80}
+          placeholder={s.namePh}
+          aria-invalid={state.field === "name"}
+        />
       </label>
-      <label>
-        {s.email}
-        <input name="email" type="email" autoComplete="email" required />
+      <label className="field">
+        <span className="field-label">{s.email}</span>
+        <input
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          required
+          maxLength={200}
+          placeholder={s.emailPh}
+          aria-invalid={state.field === "email"}
+        />
       </label>
-      <label>
-        {s.interest}
+      <label className="field">
+        <span className="field-label">{s.goal}</span>
         <select name="interest" defaultValue="">
           <option value="">—</option>
-          {Object.entries(s.interests).map(([value, label]) => (
+          {Object.entries(s.goals).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
@@ -90,9 +107,14 @@ export function RegisterForm({ lang }: { lang: Lang }) {
           {state.error}
         </p>
       ) : null}
-      <button className="btn" type="submit" disabled={pending}>
+      <button className="btn-pill" type="submit" disabled={pending}>
         {pending ? s.submitting : s.submit}
+        {pending ? null : <ArrowIcon />}
       </button>
+      <p className="privacy-note">
+        <LockIcon />
+        <span>{s.privacyNote}</span>
+      </p>
     </form>
   );
 }

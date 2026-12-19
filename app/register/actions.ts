@@ -13,9 +13,10 @@ import { createAttendee, logEvent } from "@/lib/queries.ts";
 import { sessionCookie } from "@/lib/token.ts";
 
 /** Bump when the consent text changes; stored with each guest. */
-const CONSENT_VERSION = "2026-12-v3"; // v2: no phone. v3: mentions welcome + recap emails
+const CONSENT_VERSION = "2026-12-v4"; // v2: no phone. v3: welcome + recap emails. v4: HYROX wording
 
-const INTERESTS = new Set(["work", "study", "business", "create", "life"]);
+/** "Your HYROX goal", stored in the interest column. */
+const INTERESTS = new Set(["first", "faster", "curious"]);
 
 export interface RegisterState {
   error?: string;
