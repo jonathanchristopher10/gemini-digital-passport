@@ -1,6 +1,7 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { phoneFrom } from "@/lib/device.ts";
 import { t } from "@/lib/i18n.ts";
 import { appOrigin } from "@/lib/origin.ts";
 import { qrSvg, staffGuestUrl } from "@/lib/qr.ts";
@@ -11,6 +12,7 @@ import { BrandMark } from "../../ui.tsx";
 import { claimCodeAction } from "./actions.ts";
 import { PassportBootstrap } from "./bootstrap.tsx";
 import { StampBoard } from "./stamp-board.tsx";
+import { CollectHelp } from "./collect-help.tsx";
 import { SignOut } from "./sign-out.tsx";
 
 export const dynamic = "force-dynamic";
@@ -73,6 +75,15 @@ export default async function PassportPage({
       </header>
 
       <StampBoard stamps={stamps} done={p.done} total={p.total} lang={attendee.lang} />
+      {p.complete ? null : (
+        <CollectHelp
+          phone={phoneFrom((await headers()).get("user-agent") ?? "")}
+          qr={qr}
+          cardCode={attendee.redeemCode}
+          done={p.done}
+          lang={attendee.lang}
+        />
+      )}
 
       <section className="closing">
         <h2 className="closing-title">{s.prizes}</h2>

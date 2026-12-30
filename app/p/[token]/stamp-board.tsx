@@ -51,15 +51,7 @@ export function StampBoard({
         <p className="tally-label">{s.stampsCollected(done)}</p>
       </div>
 
-      <p className="hint">
-        {s.tapStampHint}
-        {done === 0 ? (
-          <>
-            <br />
-            {s.firstStampHint} {s.nfcHelp}
-          </>
-        ) : null}
-      </p>
+      <p className="hint">{s.tapStampHint}</p>
 
       <dialog
         ref={dialog}
