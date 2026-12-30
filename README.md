@@ -1,9 +1,9 @@
 # Digital Passport (HYROX version for now)
 
 Guests collect a stamp at each station by tapping their phone on an NFC tag.
-They sign in with Google; there's no app to install. Each stamp unlocks that station's **coach's
-card** (technique, a target, a drill), prizes unlock at 2, 4 and 5 stamps,
-and a full card unlocks the **race-day plan**. It must handle **20,000 to
+They sign in with Google; there's no app to install. There are 4 stamps; tapping one
+shows where its booth is (a placeholder until we have the map). Prizes unlock
+at 2, 3 and 4 stamps. It must handle **20,000 to
 30,000 guests**.
 
 The look mirrors the earlier PUMA HYROX prototype, without the PUMA logo. It
@@ -19,7 +19,7 @@ The Supabase test project is set up. Not deployed yet.
 
 | Who | Where | What they can do |
 | --- | --- | --- |
-| Guest | `/` → `/register` → `/p/<token>` | Collect stamps, read coach's cards, see prizes, show their QR |
+| Guest | `/` → `/register` → `/p/<token>` | Collect stamps, find booths, see prizes, show their QR |
 | Station crew | `/staff` (`BOOTH_PASSCODE` + their station) | Look up any guest; add **their own station's** stamp when a tag or phone fails (scan the guest's QR) |
 | Prize crew | `/staff` (`PRIZE_PASSCODE`) | Look up any guest; mark prizes as given (once per prize) |
 | Admin | `/staff` (`ADMIN_PASSCODE`) | Everything above for any station, plus `/staff/dashboard` |
@@ -48,7 +48,7 @@ npm run dev                    # http://localhost:3000
   ([DEPLOY.md](DEPLOY.md), step 3). Test mode works without them.
 - **Test mode** (`TEST_MODE=1`):
   - `/register` also shows "Test sign-in". The same name opens the same card;
-    a new name is a new guest at 0/5.
+    a new name is a new guest at 0/4.
   - Works on a Vercel preview too. Vercel production ignores it, but still
     never set it there.
 - **Local database:** PGlite is Postgres compiled to WebAssembly, so it needs

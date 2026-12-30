@@ -2,10 +2,8 @@
  * Plain HTML for the stamp page: no React, no client bundle, inline CSS.
  * It's hit on the worst network in the building, so every kilobyte counts.
  * Layout mirrors the earlier prototype: wordmark, headline, accent rule,
- * the station's icon in a ringed badge, the tally, one button.
+ * a tick in a ringed badge, the tally, one button.
  */
-
-import { ICON_PATHS, type IconName } from "./booth-icons.ts";
 
 export function escapeHtml(value: string): string {
   return value
@@ -88,9 +86,9 @@ ${o.footer ? `<footer>${o.footer}</footer>` : ""}
 </body></html>`;
 }
 
-/** The station's icon in a ringed badge: the same icon the stamp card's arc shows. */
-export function renderBadge(icon: IconName): string {
-  return `<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATHS[icon]}"/></svg></div>`;
+/** A tick in a ringed badge, like a collected stamp on the card. */
+export function renderBadge(): string {
+  return `<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" fill="none" stroke="var(--a)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
 }
 
 /** A cached stamp page is a wrong stamp page. */

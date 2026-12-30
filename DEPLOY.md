@@ -36,8 +36,8 @@ Google version is deployed. The older version keeps working after it.
    ```bash
    npm run db:reset
    ```
-4. **Load the HYROX content.** Renames the 5 booths to the HYROX stations
-   (tag codes stay the same), and swaps in the HYROX prizes and coach's cards:
+4. **Load the test content.** Names the booths Booth 1 to 4 (tag codes stay
+   the same), switches the 5th off, and swaps in the test prizes:
    ```bash
    npm run db:seed
    ```

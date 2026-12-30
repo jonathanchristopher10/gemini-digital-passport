@@ -346,8 +346,8 @@ label.check input { margin-top: 3px; width: 20px; height: 20px; padding: 0; flex
 .arc-dot { fill: #5a5e63; }
 .arc-node { fill: var(--bg); stroke: #4a4d52; stroke-width: 2.5; }
 .arc-node.is-on { stroke: var(--brand); stroke-width: 3; }
-.arc-icon { fill: #c9ccd0; }
-.arc-icon.is-on { fill: var(--brand); }
+.arc-number { fill: #c9ccd0; font-family: var(--font-display); text-anchor: middle; }
+.arc-tick { fill: none; stroke: var(--brand); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .arc-label { fill: var(--muted); font-weight: 600; text-transform: uppercase; text-anchor: middle; font-family: var(--font); }
 .arc-label.is-on { fill: var(--ink); }
 .arc-hit { cursor: pointer; outline: none; }
@@ -365,22 +365,6 @@ label.check input { margin-top: 3px; width: 20px; height: 20px; padding: 0; flex
 .tally-slash { color: var(--brand); margin: 0 0.04em; }
 .tally-label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
 .hint { font-size: 0.85rem; color: var(--muted); max-width: 340px; }
-
-/* The race-day plan: the Ultimate tile, unlocked by a full card. */
-.plan-btn {
-  width: 100%;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 16px 20px;
-  border-radius: 18px;
-  border: 1px dashed var(--brand);
-  background: transparent;
-  color: var(--ink);
-  font-weight: 700; font-size: 0.9rem; letter-spacing: 0.14em; text-transform: uppercase;
-  cursor: pointer; text-align: left;
-}
-.plan-btn small { display: block; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 2px; }
-.plan-btn.on { border-style: solid; background: var(--brand); color: var(--brand-ink); }
-.plan-btn.on small { color: rgb(0 0 0 / 0.65); }
 
 .closing {
   width: 100%;
@@ -421,7 +405,7 @@ label.check input { margin-top: 3px; width: 20px; height: 20px; padding: 0; flex
 }
 .progress-foot { font-size: 0.78rem; color: var(--muted); }
 
-/* Bottom sheet with a station's coach's card. */
+/* Bottom sheet: where a booth is. */
 dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; width: 100%; max-width: 560px; max-height: 85vh; margin: auto auto 0; border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink); overflow: auto; text-align: left; }
 dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.7); }
 .sheet-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px 20px 12px; background: var(--card); z-index: 1; }
@@ -430,11 +414,8 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.7); }
 .sheet-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 20px 28px; }
 @media (min-width: 640px) { dialog.sheet { margin: auto; border-radius: 20px; border-bottom: 1px solid var(--line); } }
 
-.tip { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--card-2); display: flex; flex-direction: column; gap: 8px; }
-.tip-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.tip-title { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brand); }
-.tip p { color: #e3e5e8; white-space: pre-wrap; }
-.tip-copy { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 99px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+.map-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; aspect-ratio: 16 / 10; border: 2px dashed var(--line); border-radius: 14px; background: var(--card-2); color: var(--muted); font-size: 0.85rem; }
+
 
 .google-form { display: flex; flex-direction: column; gap: 18px; }
 .btn-google {

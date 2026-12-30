@@ -1,5 +1,9 @@
 # Test plan: 5 booths with NTAG 215 tags
 
+> **30 Dec:** the card now has **4 stamps**, prizes at 2, 3 and 4, and tapping a
+> stamp shows its booth's location. Read "5" as 4 below; booth prompts are off
+> the stamp card for now.
+
 What we build first, and how we test it before buying NTAG 424 DNA cards.
 
 ## 1. Goal and scope

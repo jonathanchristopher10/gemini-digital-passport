@@ -28,7 +28,7 @@ export default async function PassportPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { token } = await params;
-  const { e: problem, open: openParam } = await searchParams;
+  const { e: problem } = await searchParams;
 
   const attendee = isValidToken(token) ? await findByToken(token) : null;
   if (!attendee) {
@@ -54,25 +54,7 @@ export default async function PassportPage({
   const p = await passport(attendee);
   const counted = p.booths.filter((b) => b.counts);
 
-  const stations = counted.map((b) => ({
-    id: b.id,
-    name: b.name,
-    blurb: b.blurb,
-    stamped: b.stamped,
-    tips: p.prompts
-      .filter((x) => x.boothId === b.id)
-      .map((x) => ({ id: x.id, title: x.title, body: x.body })),
-  }));
-  const plan = p.prompts
-    .filter((x) => x.boothId === null)
-    .map((x) => ({ id: x.id, title: x.title, body: x.body }));
-  // ?open=<station id> or ?open=plan, set by the stamp page's button.
-  const initialOpen =
-    openParam === "plan"
-      ? ("plan" as const)
-      : stations.some((b) => b.id === Number(openParam))
-        ? Number(openParam)
-        : null;
+  const stamps = counted.map((b) => ({ id: b.id, name: b.name, location: b.location, stamped: b.stamped }));
 
   // A physical prize waiting to be handed over: the QR is for the prize booth.
   const prizeWaiting = p.tiers.some(
@@ -90,15 +72,7 @@ export default async function PassportPage({
         <div className="accent-rule centered-rule" />
       </header>
 
-      <StampBoard
-        stations={stations}
-        plan={plan}
-        done={p.done}
-        total={p.total}
-        complete={p.complete}
-        initialOpen={initialOpen}
-        lang={attendee.lang}
-      />
+      <StampBoard stamps={stamps} done={p.done} total={p.total} lang={attendee.lang} />
 
       <section className="closing">
         <h2 className="closing-title">{s.prizes}</h2>

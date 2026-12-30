@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "HYROX Stamp Challenge",
-  description: "Collect a stamp at every station and unlock coach's cards and prizes.",
+  description: "Collect a stamp at every booth and unlock prizes.",
   robots: { index: false, follow: false },
   icons: { icon: "/icon.svg" },
 };

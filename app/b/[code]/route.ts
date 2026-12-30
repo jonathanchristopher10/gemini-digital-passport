@@ -10,7 +10,6 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { iconForBooth } from "@/lib/booth-icons.ts";
 import { escapeHtml, htmlResponse, renderBadge, renderPage } from "@/lib/html.ts";
 import { tokenFromCookie } from "@/lib/identity.ts";
 import { t, type Lang } from "@/lib/i18n.ts";
@@ -69,9 +68,8 @@ function progressPage(r: StampResult, token: string): string {
     ? id ? "Stempel didapat!" : "Stamp collected!"
     : id ? "Sudah punya stempel ini" : "Already collected";
   const note = created
-    ? id ? "Kartu pelatih untuk station ini sudah terbuka." : "This station's coach's card is now unlocked."
-    : id ? "Tidak ada yang salah: station ini sudah tercatat." : "Nothing went wrong: this station was counted earlier.";
-  const button = created ? (id ? "Lihat kartu pelatih" : "See the coach's card") : s.openCard;
+    ? id ? "Stempel ini sudah masuk ke kartumu." : "It's on your stamp card."
+    : id ? "Tidak ada yang salah: booth ini sudah tercatat." : "Nothing went wrong: this booth was counted earlier.";
 
   return renderPage({
     lang,
@@ -80,14 +78,14 @@ function progressPage(r: StampResult, token: string): string {
     body: `
 <h1>${title}</h1>
 <div class="rule"></div>
-${renderBadge(iconForBooth(boothName, (r.booth?.id ?? 1) - 1))}
+${renderBadge()}
 <div><p class="station">${escapeHtml(boothName)}</p></div>
 <div>
   <p class="tally">${p.done}<span>/</span>${p.total}</p>
-  <p class="tally-label">${escapeHtml(s.stationsCompleted(p.done))}</p>
+  <p class="tally-label">${escapeHtml(s.stampsCollected(p.done))}</p>
 </div>
 <p class="sub">${complete ? escapeHtml(s.challengeComplete) + ". " : ""}${note}</p>
-<a class="btn" href="/p/${encodeURIComponent(token)}${r.booth ? `?open=${r.booth.id}` : ""}">${escapeHtml(button)}</a>`,
+<a class="btn" href="/p/${encodeURIComponent(token)}">${escapeHtml(s.openCard)}</a>`,
     footer:
       !complete && p.remaining.length
         ? `${id ? "Belum" : "Still to go"}: ${p.remaining.map(escapeHtml).join(" · ")}`
@@ -97,19 +95,19 @@ ${renderBadge(iconForBooth(boothName, (r.booth?.id ?? 1) - 1))}
 
 function unavailablePage(r: StampResult): string {
   const messages: Record<string, string> = {
-    tag_disabled: "This tag has been switched off. Please ask the station crew.",
-    booth_inactive: "This station isn't giving stamps right now.",
-    not_open: "This station hasn't opened yet.",
-    closed: "This station has closed.",
+    tag_disabled: "This tag has been switched off. Please ask the booth crew.",
+    booth_inactive: "This booth isn't giving stamps right now.",
+    not_open: "This booth hasn't opened yet.",
+    closed: "This booth has closed.",
   };
   return renderPage({
-    title: "Station unavailable",
+    title: "Booth unavailable",
     tone: "warn",
-    body: `<h1>${escapeHtml(r.booth?.name ?? "Station unavailable")}</h1>
+    body: `<h1>${escapeHtml(r.booth?.name ?? "Booth unavailable")}</h1>
 <div class="rule"></div>
 <div class="icon">⏳</div>
-<p class="sub">${escapeHtml(messages[r.status] ?? "This station isn't available.")}</p>
-<p class="sub">Try another station. The order is up to you.</p>`,
+<p class="sub">${escapeHtml(messages[r.status] ?? "This booth isn't available.")}</p>
+<p class="sub">Try another booth. The order is up to you.</p>`,
   });
 }
 
@@ -120,7 +118,7 @@ function unknownTagPage(): string {
     body: `<h1>Tag not recognised</h1>
 <div class="rule"></div>
 <div class="icon">❓</div>
-<p class="sub">This tag isn't part of the event, or it was replaced. Please ask the station crew.</p>`,
+<p class="sub">This tag isn't part of the event, or it was replaced. Please ask the booth crew.</p>`,
   });
 }
 

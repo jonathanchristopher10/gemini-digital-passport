@@ -1,11 +1,9 @@
 "use client";
 
-import { ICON_PATHS, iconForBooth } from "@/lib/booth-icons.ts";
-
 /**
- * The journey arc (from the earlier prototype): stations as icon nodes on a
- * dashed curve, lit when stamped. Each node is a button that opens that
- * station's coach's card. Computed SVG, so it fits any number of stations.
+ * The journey arc (from the earlier prototype): stamps as nodes on a
+ * dashed curve: a number until collected, then a lit tick. Each node is a
+ * button that shows where the booth is. Computed SVG, so it fits any number.
  */
 
 const VIEW_W = 360;
@@ -18,33 +16,33 @@ function labelLines(name: string): string[] {
   return [clip(words[0], 12), clip(words.slice(1).join(" "), 12)];
 }
 
-export interface ArcStation {
+export interface ArcStamp {
   id: number;
   name: string;
   stamped: boolean;
 }
 
 export function BoothArc({
-  stations,
+  stamps,
   onOpen,
 }: {
-  stations: ArcStation[];
+  stamps: ArcStamp[];
   onOpen: (id: number) => void;
 }) {
-  const n = stations.length;
+  const n = stamps.length;
   if (n === 0) return null;
 
-  // Nodes shrink as stations are added so the row never overflows the phone.
+  // Nodes shrink as stamps are added so the row never overflows the phone.
   const r = n <= 3 ? 36 : n === 4 ? 31 : n === 5 ? 28 : 23;
   const pad = r + 12;
   const span = VIEW_W - pad * 2;
   const baseY = 96;
   const amp = n > 1 ? Math.min(34, 16 + n * 5) : 0;
 
-  const pos = stations.map((station, i) => {
+  const pos = stamps.map((stamp, i) => {
     const t = n === 1 ? 0.5 : i / (n - 1);
     return {
-      station,
+      stamp,
       i,
       x: n === 1 ? VIEW_W / 2 : pad + span * t,
       y: baseY - amp * Math.sin(Math.PI * t),
@@ -54,16 +52,16 @@ export function BoothArc({
   const fontSize = n <= 3 ? 12 : n === 4 ? 10.5 : 10;
   const lineHeight = fontSize * 1.25;
   const labelY = baseY + r + 22;
-  const maxLines = Math.max(...stations.map((s) => labelLines(s.name).length), 1);
+  const maxLines = Math.max(...stamps.map((s) => labelLines(s.name).length), 1);
   const height = labelY + lineHeight * maxLines + 6;
-  const done = stations.filter((s) => s.stamped).length;
+  const done = stamps.filter((s) => s.stamped).length;
 
   return (
     <svg
       className="arc"
       viewBox={`0 0 ${VIEW_W} ${height}`}
       role="group"
-      aria-label={`${done} of ${n} stations stamped`}
+      aria-label={`${done} of ${n} stamps collected`}
     >
       {pos.slice(0, -1).map((a, i) => {
         const b = pos[i + 1];
@@ -72,45 +70,47 @@ export function BoothArc({
         const mx = 0.25 * a.x + 0.5 * cx + 0.25 * b.x;
         const my = 0.25 * a.y + 0.5 * cy + 0.25 * b.y;
         return (
-          <g key={`link-${a.station.id}`}>
+          <g key={`link-${a.stamp.id}`}>
             <path d={`M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`} className="arc-link" />
             <circle cx={mx} cy={my} r={4.5} className="arc-dot" />
           </g>
         );
       })}
 
-      {pos.map(({ station, i, x, y }) => {
-        const on = station.stamped;
-        const iconSize = r * 1.05;
-        const scale = iconSize / 24;
+      {pos.map(({ stamp, i, x, y }) => {
+        const on = stamp.stamped;
         return (
           <g
-            key={station.id}
+            key={stamp.id}
             className="arc-hit"
             role="button"
             tabIndex={0}
-            aria-label={`${station.name}${on ? ", stamped" : ""}`}
-            onClick={() => onOpen(station.id)}
+            aria-label={`${stamp.name}${on ? ", stamped" : ""}`}
+            onClick={() => onOpen(stamp.id)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                onOpen(station.id);
+                onOpen(stamp.id);
               }
             }}
           >
             {/* Bigger invisible target than the drawn circle, for thumbs. */}
             <rect x={x - r - 6} y={y - r - 6} width={2 * r + 12} height={labelY - y + r + 6 + lineHeight * 2} fill="transparent" />
             <circle cx={x} cy={y} r={r} className={`arc-node${on ? " is-on" : ""}`} />
-            <g transform={`translate(${x - iconSize / 2} ${y - iconSize / 2}) scale(${scale})`}>
-              <path d={ICON_PATHS[iconForBooth(station.name, i)]} className={`arc-icon${on ? " is-on" : ""}`} />
-            </g>
+            {on ? (
+              <path d={`M${x - r * 0.38} ${y + r * 0.02}l${r * 0.27} ${r * 0.28} ${r * 0.5} ${-r * 0.55}`} className="arc-tick" />
+            ) : (
+              <text x={x} y={y} dy="0.36em" className="arc-number" style={{ fontSize: r * 0.95 }}>
+                {i + 1}
+              </text>
+            )}
             <text
               x={x}
               y={labelY}
               className={`arc-label${on ? " is-on" : ""}`}
               style={{ fontSize, letterSpacing: n <= 3 ? "0.16em" : "0.06em" }}
             >
-              {labelLines(station.name).map((line, li) => (
+              {labelLines(stamp.name).map((line, li) => (
                 <tspan key={line} x={x} dy={li === 0 ? 0 : lineHeight}>
                   {line}
                 </tspan>

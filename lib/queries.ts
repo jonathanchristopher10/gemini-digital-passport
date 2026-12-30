@@ -136,7 +136,8 @@ export async function manualStamp(
 export interface Booth {
   id: number;
   name: string;
-  blurb: string | null;
+  /** Where it is in the venue, in words (the blurb column). Null: not known yet. */
+  location: string | null;
   sort: number;
   isActive: boolean;
   counts: boolean;
@@ -151,13 +152,6 @@ export interface Tier {
   isActive: boolean;
 }
 
-export interface Prompt {
-  id: number;
-  boothId: number | null;
-  title: string;
-  body: string;
-}
-
 export interface Passport {
   attendee: Attendee;
   booths: (Booth & { stamped: boolean })[];
@@ -165,13 +159,12 @@ export interface Passport {
   total: number;
   complete: boolean;
   tiers: (Tier & { claimed: boolean; code: string | null })[];
-  prompts: Prompt[];
 }
 
 const toBooth = (r: Row): Booth => ({
   id: Number(r.id),
   name: String(r.name),
-  blurb: r.blurb == null ? null : String(r.blurb),
+  location: r.blurb == null ? null : String(r.blurb),
   sort: Number(r.sort),
   isActive: Boolean(r.is_active),
   counts: Boolean(r.counts),
@@ -216,16 +209,6 @@ export async function passport(attendee: Attendee): Promise<Passport> {
     redemptionRows.map((r) => [Number(r.tier_id), r.code == null ? null : String(r.code)]),
   );
 
-  // Prompts unlock per stamped booth; the Ultimate bank (booth_id null)
-  // unlocks on a full card.
-  const unlockedBooths = [...stamped];
-  const promptRows = await sql`
-    select id, booth_id, title, body from prompts
-    where lang = ${attendee.lang}
-      and (booth_id = any(${unlockedBooths}::int[])
-           or (booth_id is null and ${complete}))
-    order by booth_id nulls last, sort, id`;
-
   return {
     attendee,
     booths: boothRows.map((b) => ({ ...b, stamped: stamped.has(b.id) })),
@@ -236,12 +219,6 @@ export async function passport(attendee: Attendee): Promise<Passport> {
       ...t,
       claimed: claimed.has(t.id),
       code: claimed.get(t.id) ?? null,
-    })),
-    prompts: promptRows.map((r) => ({
-      id: Number(r.id),
-      boothId: r.booth_id == null ? null : Number(r.booth_id),
-      title: String(r.title),
-      body: String(r.body),
     })),
   };
 }
