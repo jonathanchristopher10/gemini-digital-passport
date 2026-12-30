@@ -12,11 +12,9 @@ export interface Attendee {
   id: number;
   token: string;
   redeemCode: string;
-  name: string;
   /** Not asked any more; null for new guests. */
   phone: string | null;
   lang: Lang;
-  interest: string | null;
   createdAt: string;
 }
 
@@ -26,10 +24,8 @@ const toAttendee = (r: Row): Attendee => ({
   id: Number(r.id),
   token: String(r.token),
   redeemCode: String(r.redeem_code),
-  name: String(r.name),
   phone: r.phone == null ? null : String(r.phone),
   lang: r.lang === "id" ? "id" : "en",
-  interest: r.interest == null ? null : String(r.interest),
   createdAt: new Date(String(r.created_at)).toISOString(),
 });
 
@@ -37,11 +33,8 @@ const toAttendee = (r: Row): Attendee => ({
 
 export interface NewAttendee {
   googleSub: string;
-  name: string;
   lang: Lang;
-  interest: string | null;
   consentVersion: string;
-  did: string | null;
 }
 
 /**
@@ -52,12 +45,10 @@ export async function createAttendee(input: NewAttendee): Promise<Attendee> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const rows = await sql`
       insert into attendees
-        (token, redeem_code, google_sub, name, lang, interest,
-         consent_version, consent_at, first_did)
+        (token, redeem_code, google_sub, lang, consent_version, consent_at)
       values
-        (${newToken()}, ${newRedeemCode()}, ${input.googleSub}, ${input.name},
-         ${input.lang}, ${input.interest},
-         ${input.consentVersion}, now(), ${input.did})
+        (${newToken()}, ${newRedeemCode()}, ${input.googleSub},
+         ${input.lang}, ${input.consentVersion}, now())
       on conflict do nothing
       returning *`;
     if (rows[0]) return toAttendee(rows[0]);
@@ -301,19 +292,6 @@ export async function logEvent(
 }
 
 // --- staff ------------------------------------------------------------------
-
-export async function searchAttendees(query: string, limit = 20): Promise<Attendee[]> {
-  const q = query.trim();
-  if (q.length < 2) return [];
-  const digits = q.replace(/\D/g, "");
-  const rows = await db()`
-    select * from attendees
-    where redeem_code = ${q.toUpperCase()}
-       or name ilike ${"%" + q + "%"}
-       or (${digits.length >= 4} and replace(phone, '+', '') like ${"%" + digits + "%"})
-    order by id desc limit ${limit}`;
-  return rows.map(toAttendee);
-}
 
 export interface GuestHistory {
   visits: { boothId: number; createdAt: string; source: string; createdBy: string | null }[];

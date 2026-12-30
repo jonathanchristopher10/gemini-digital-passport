@@ -86,12 +86,8 @@ export default async function GuestPage({
       ) : null}
 
       <section className="card">
-        <h2>{attendee.name}</h2>
+        <h2>Guest {attendee.redeemCode}</h2>
         <dl className="facts">
-          <dt>Code</dt>
-          <dd className="code" style={{ fontSize: "1.05rem" }}>
-            {attendee.redeemCode}
-          </dd>
           <dt>Registered</dt>
           <dd>{dayClock(attendee.createdAt)}</dd>
           <dt>Latest</dt>

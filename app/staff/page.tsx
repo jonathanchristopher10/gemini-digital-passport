@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { booths, findByRedeemCode, searchAttendees } from "@/lib/queries.ts";
-import { dayClock } from "@/lib/time.ts";
+import { booths, findByRedeemCode } from "@/lib/queries.ts";
 import { isValidRedeemCode } from "@/lib/token.ts";
 
 import { requireStaff } from "./session.ts";
@@ -10,7 +9,7 @@ import { StaffBar } from "./staff-bar.tsx";
 export const dynamic = "force-dynamic";
 
 /**
- * Staff home, for every role: find a guest by QR, card code or nickname.
+ * Staff home, for every role: find a guest by QR or card code.
  * Scanning a guest's QR with the phone camera skips this page and opens the
  * guest directly.
  */
@@ -27,7 +26,7 @@ export default async function FindGuestPage({
   const code = query.toUpperCase().replace(/\s+/g, "");
   if (isValidRedeemCode(code) && (await findByRedeemCode(code))) redirect(`/staff/g/${code}`);
 
-  const [results, allBooths] = await Promise.all([searchAttendees(query), booths()]);
+  const allBooths = await booths();
   const station = allBooths.find((b) => b.id === session.boothId);
 
   return (
@@ -57,7 +56,7 @@ export default async function FindGuestPage({
 
       <form method="get" className="card">
         <label>
-          Card code or nickname
+          Card code
           <input
             name="q"
             defaultValue={query}
@@ -74,22 +73,10 @@ export default async function FindGuestPage({
 
       {query ? (
         <section className="card">
-          {results.length === 0 ? (
-            <p className="muted">No guest found for &ldquo;{query}&rdquo;. They may not be registered yet.</p>
-          ) : (
-            results.map((a) => (
-              <a key={a.id} href={`/staff/g/${a.redeemCode}`} className="result-row">
-                <span>
-                  <strong>{a.name}</strong>
-                  <br />
-                  <span className="small muted">Registered {dayClock(a.createdAt)}</span>
-                </span>
-                <span className="code" style={{ fontSize: "1rem" }}>
-                  {a.redeemCode}
-                </span>
-              </a>
-            ))
-          )}
+          <p className="muted">
+            No guest has the code &ldquo;{query}&rdquo;. Check it, or ask them to sign in with Google to see their
+            code.
+          </p>
         </section>
       ) : null}
     </main>

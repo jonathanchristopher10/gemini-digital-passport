@@ -340,7 +340,6 @@ label.check input { margin-top: 3px; width: 20px; height: 20px; padding: 0; flex
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
-.whose { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--brand); }
 
 .arc { width: 100%; max-width: 400px; height: auto; display: block; overflow: visible; }
 .arc-link { fill: none; stroke: #4a4d52; stroke-width: 2; stroke-dasharray: 5 7; stroke-linecap: round; }
@@ -437,7 +436,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.7); }
 .tip p { color: #e3e5e8; white-space: pre-wrap; }
 .tip-copy { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 99px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
 
+.google-form { display: flex; flex-direction: column; gap: 18px; }
 .btn-google {
+  border: 0; width: 100%; font: inherit; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 12px;
   min-height: 52px; padding: 12px 20px; border-radius: 999px;
   background: #fff; color: #1f1f1f; font-weight: 600; text-decoration: none;

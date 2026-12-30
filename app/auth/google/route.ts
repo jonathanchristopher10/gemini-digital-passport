@@ -19,6 +19,12 @@ export async function GET(req: NextRequest) {
   const next = safeNext(req.nextUrl.searchParams.get("next"));
   const origin = await appOrigin();
 
+  // The tick box is required in the page; this is for anyone who skips it.
+  if (req.nextUrl.searchParams.get("consent") !== "yes") {
+    const to = new URLSearchParams({ lang, e: "consent", ...(next ? { next } : {}) });
+    return NextResponse.redirect(`${origin}/register?${to}`, 303);
+  }
+
   try {
     const handshake = newHandshake();
     const res = NextResponse.redirect(authUrl(origin, handshake, lang), 303);

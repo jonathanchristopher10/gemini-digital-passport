@@ -154,8 +154,8 @@ Supabase Postgres (Singapore): constraints enforce every rule
 ```
 
 **Stack:** Next.js on Vercel (Singapore), Supabase Postgres (Singapore), and
-Google for sign-in. We store Google's account ID and a nickname, never the
-email, Google name or photo.
+Google for sign-in. We store Google's account ID, never the email,
+name or photo.
 
 **Tables:** `attendees`, `booths`, `tags`, `visits`, `reward_tiers`,
 `redemptions`, `promo_codes`, `prompts`, `prompt_events`, `events_log`. Details are in [TEST-PLAN-NTAG215.md](TEST-PLAN-NTAG215.md).

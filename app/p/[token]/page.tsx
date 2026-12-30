@@ -52,7 +52,6 @@ export default async function PassportPage({
 
   const s = t(attendee.lang);
   const p = await passport(attendee);
-  const firstName = attendee.name.split(/\s+/)[0];
   const counted = p.booths.filter((b) => b.counts);
 
   const stations = counted.map((b) => ({
@@ -89,7 +88,6 @@ export default async function PassportPage({
         <BrandMark />
         <h1 className="display-md">{p.complete ? s.challengeComplete : s.yourProgress}</h1>
         <div className="accent-rule centered-rule" />
-        <p className="whose">{firstName}</p>
       </header>
 
       <StampBoard

@@ -28,7 +28,6 @@ export function SignIn({
   url: string;
 }) {
   const s = t(lang);
-  const q = new URLSearchParams({ lang, ...(next ? { next } : {}) });
   return (
     <div className="form-card">
       {inApp ? (
@@ -38,15 +37,21 @@ export function SignIn({
           <CopyLink url={url} label={s.copyLink} done={s.copied} />
         </>
       ) : (
-        <>
-          <a className="btn-google" href={`/auth/google?${q}`}>
+        <form method="get" action="/auth/google" className="google-form">
+          <input type="hidden" name="lang" value={lang} />
+          {next ? <input type="hidden" name="next" value={next} /> : null}
+          <label className="check">
+            <input type="checkbox" name="consent" value="yes" required />
+            <span>{s.consent}</span>
+          </label>
+          <button className="btn-google" type="submit">
             <GoogleLogo />
             {s.continueGoogle}
-          </a>
+          </button>
           <p className="privacy-note">
             <span>{s.googleNote}</span>
           </p>
-        </>
+        </form>
       )}
       {test ? (
         <form method="post" action="/auth/test" className="test-mode">
