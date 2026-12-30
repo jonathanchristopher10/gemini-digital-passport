@@ -31,11 +31,11 @@ export default async function GuestPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ r?: string; s?: string; b?: string }>;
+  searchParams: Promise<{ r?: string; s?: string; b?: string; v?: string }>;
 }) {
   const session = await requireStaff();
   const { code } = await params;
-  const { r, s, b } = await searchParams;
+  const { r, s, b, v } = await searchParams;
   const [attendee, allBooths] = await Promise.all([findByRedeemCode(decodeURIComponent(code)), booths()]);
   const myStation = allBooths.find((x) => x.id === session.boothId);
 
@@ -62,6 +62,8 @@ export default async function GuestPage({
   const latestBooth = latest ? allBooths.find((x) => x.id === latest.boothId) : undefined;
   const stampedBooth = allBooths.find((x) => x.id === Number(b));
   const showPrizes = canGivePrize(session);
+  // Arrived by scanning a voucher: that gift goes on top.
+  const scanned = r ? undefined : p.tiers.find((x) => x.id === Number(v));
 
   return (
     <main className="page">
@@ -83,6 +85,29 @@ export default async function GuestPage({
         <p className={`notice ${PRIZE_RESULT[r][1]}`} style={{ fontWeight: 600 }}>
           {PRIZE_RESULT[r][0]}
         </p>
+      ) : null}
+
+      {scanned ? (
+        <section className="card">
+          <h2>{scanned.name}</h2>
+          {prizeBy.has(scanned.id) ? (
+            <p className="notice stop">
+              <strong>Already given at {clock(prizeBy.get(scanned.id)!.createdAt)}. Do NOT give a second one.</strong>
+            </p>
+          ) : !showPrizes ? (
+            <p className="notice stop">Only prize crew and admins can mark prizes. Send them to the prize crew.</p>
+          ) : p.done < scanned.threshold ? (
+            <p className="notice warn">Not enough stamps for this prize yet.</p>
+          ) : (
+            <form action={givePrizeAction}>
+              <input type="hidden" name="code" value={attendee.redeemCode} />
+              <input type="hidden" name="tier" value={scanned.id} />
+              <button className="btn" type="submit">
+                Mark as given
+              </button>
+            </form>
+          )}
+        </section>
       ) : null}
 
       <section className="card">
@@ -171,7 +196,7 @@ export default async function GuestPage({
           </p>
         ) : null}
         <div className="tiers">
-          {p.tiers.map((tier) => {
+          {p.tiers.filter((x) => x.kind !== "prompt_bank").map((tier) => {
             const eligible = p.done >= tier.threshold;
             const given = prizeBy.get(tier.id);
             return (

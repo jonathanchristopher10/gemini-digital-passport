@@ -3,7 +3,8 @@
 Guests collect a stamp at each station by tapping their phone on an NFC tag.
 They sign in with Google; there's no app to install. There are 4 stamps; tapping one
 shows where its booth is (a placeholder until we have the map). Prizes unlock
-at 2, 3 and 4 stamps. It must handle **20,000 to
+at 1 stamp (prompt bank), 2 (free FnB) and 4 (merchandise). Gifts are claimed
+with a barcode that is unique per guest and prize; crew scan it on `/staff`. It must handle **20,000 to
 30,000 guests**.
 
 The look mirrors the earlier PUMA HYROX prototype, without the PUMA logo. It

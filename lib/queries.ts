@@ -147,7 +147,10 @@ export interface Tier {
   id: number;
   threshold: number;
   name: string;
-  kind: "physical" | "promo_code";
+  /** physical: handed over by crew. prompt_bank: a page. promo_code: a digital code. */
+  kind: "physical" | "promo_code" | "prompt_bank";
+  /** Shown under the barcode, e.g. opening hours. */
+  note: string | null;
   stock: number | null;
   isActive: boolean;
 }
@@ -174,7 +177,8 @@ const toTier = (r: Row): Tier => ({
   id: Number(r.id),
   threshold: Number(r.threshold),
   name: String(r.name),
-  kind: r.kind === "promo_code" ? "promo_code" : "physical",
+  kind: r.kind as Tier["kind"],
+  note: r.note == null ? null : String(r.note),
   stock: r.stock == null ? null : Number(r.stock),
   isActive: Boolean(r.is_active),
 });
@@ -240,6 +244,20 @@ export async function redeem(
 ): Promise<{ status: RedeemStatus; code?: string | null }> {
   const rows = await db()`select app.redeem(${attendeeId}, ${tierId}, ${staff}) as r`;
   return rows[0].r as { status: RedeemStatus; code?: string | null };
+}
+
+/** The guest's barcode number for a gift they have earned, the same one every time. */
+export async function voucherFor(attendeeId: number, tierId: number): Promise<string | null> {
+  const rows = await db()`select app.voucher(${attendeeId}, ${tierId}) as r`;
+  const r = rows[0].r as { status: string; code?: string };
+  return r.status === "ok" && r.code ? r.code : null;
+}
+
+export async function findVoucher(code: string): Promise<{ redeemCode: string; tierId: number } | null> {
+  const rows = await db()`
+    select a.redeem_code, v.tier_id from vouchers v join attendees a on a.id = v.attendee_id
+    where v.code = ${code}`;
+  return rows[0] ? { redeemCode: String(rows[0].redeem_code), tierId: Number(rows[0].tier_id) } : null;
 }
 
 // --- prompt count -----------------------------------------------------------
@@ -355,7 +373,7 @@ export async function dashboard(): Promise<Dashboard> {
           count(*) filter (where kind = 'copy')::int as copies,
           count(distinct attendee_id)::int as guests
         from prompt_events`,
-    sql`select p.title, coalesce(b.name, 'Race-day plan') as booth,
+    sql`select p.title, coalesce(b.name, 'Full card') as booth,
           count(*) filter (where e.kind = 'view')::int as views,
           count(*) filter (where e.kind = 'copy')::int as copies
         from prompt_events e join prompts p on p.id = e.prompt_id

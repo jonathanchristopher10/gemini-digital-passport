@@ -33,7 +33,7 @@ const nextConfig = {
   async headers() {
     return [
       { source: "/b/:code", headers: noStore },
-      { source: "/p/:token", headers: noStore },
+      { source: "/p/:path*", headers: noStore },
       { source: "/auth/:path*", headers: noStore },
     ];
   },

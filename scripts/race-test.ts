@@ -4,10 +4,10 @@
  *
  *   1. one stamp x 50 at once            -> 1 visit
  *   2. one prize x 20 at once            -> 1 redemption, stock down by 1
- *   3. 300 guests race for the codes     -> each code to one guest, none twice
+ *   3. one Claim x 20, then 300 guests   -> 1 barcode each, all different
+ *   4. 300 guests race for 200 gifts     -> exactly 200 given, stock ends at 0
  *
- * Creates guests named "race-test-*" and removes them (and gives back stock
- * and codes) at the end. Needs seeded booths, tags and tiers.
+ * Creates guests named "race-test-*" and removes them (and gives back stock) at the end. Needs seeded booths, tags and tiers.
  */
 
 import { randomUUID } from "node:crypto";
@@ -20,6 +20,9 @@ if (!url) throw new Error("DATABASE_URL is not set");
 // Local PGlite: DB_MAX_CONNECTIONS=1 runs the same checks one at a time (logic
 // only). Real concurrency needs real Postgres (Supabase or Docker).
 const sql = postgres(url, { prepare: false, max: Number(process.env.DB_MAX_CONNECTIONS) || 50 });
+
+/** Threshold of the temporary gift: one no real prize uses, and reachable with 4 booths. */
+const LIMITED = 3;
 
 let failures = 0;
 function check(name: string, ok: boolean, detail: string) {
@@ -45,6 +48,7 @@ async function cleanup() {
     from (select tier_id, count(*)::int as n from redemptions
           where attendee_id = any(${ids}::bigint[]) group by tier_id) r
     where r.tier_id = t.id and t.stock is not null`;
+  await sql`delete from vouchers where attendee_id = any(${ids}::bigint[])`;
   await sql`delete from redemptions where attendee_id = any(${ids}::bigint[])`;
   await sql`update promo_codes set attendee_id = null, assigned_at = null where attendee_id = any(${ids}::bigint[])`;
   await sql`delete from visits where attendee_id = any(${ids}::bigint[])`;
@@ -58,7 +62,6 @@ try {
   const tags = await sql`
     select distinct on (booth_id) code, booth_id from tags where status = 'active' order by booth_id, id`;
   const physical = (await sql`select id, stock from reward_tiers where kind = 'physical' order by threshold limit 1`)[0];
-  const promo = (await sql`select id from reward_tiers where kind = 'promo_code' limit 1`)[0];
 
   // 1. Same stamp, 50 times at once.
   const g = await makeGuest(0);
@@ -84,31 +87,32 @@ try {
     `${ok} ok, ${redRows} redemption row(s), stock ${stockBefore} -> ${stockAfter}`,
   );
 
-  // 3. 300 complete guests race for the promo codes.
-  const [{ n: freeCodes }] = await sql`
-    select count(*)::int as n from promo_codes where tier_id = ${promo.id} and attendee_id is null`;
+  // For 3 and 4: 300 complete guests, and a gift with 200 in stock.
+  const [{ id: limited }] = await sql`
+    insert into reward_tiers (threshold, name, kind, stock) values (${LIMITED}, 'race-test gift', 'physical', 200)
+    returning id`;
   const guests = await Promise.all(Array.from({ length: 300 }, (_, i) => makeGuest(i + 1)));
   const ids = guests.map((x) => x.id);
   await sql`
     insert into visits (attendee_id, booth_id, source)
     select a, b.id, 'manual' from unnest(${ids}::bigint[]) a cross join booths b where b.counts`;
-  const claims = await Promise.all(
-    guests.map((x) => sql`select app.redeem(${x.id}, ${promo.id}, 'race') as r`),
-  );
+  // 3. Claim pressed 20 times at once, then one barcode for each of the 300.
+  const same = await Promise.all(Array.from({ length: 20 }, () => sql`select app.voucher(${ids[0]}, ${limited}) as r`));
+  const all = await Promise.all(ids.map((id) => sql`select app.voucher(${id}, ${limited}) as r`));
+  const one = new Set(same.map((r) => r[0].r.code)).size;
+  const many = new Set(all.map((r) => r[0].r.code)).size;
+  check("barcodes", one === 1 && many === 300, `${one} for one guest x20, ${many} different for 300 guests`);
+
+  // 4. All 300 redeem it at once.
+  const claims = await Promise.all(guests.map((x) => sql`select app.redeem(${x.id}, ${limited}, 'race') as r`));
   const got = claims.filter((r) => r[0].r.status === "ok").length;
-  const none = claims.filter((r) => r[0].r.status === "no_codes").length;
-  const [{ dupes }] = await sql`
-    select count(*)::int as dupes from (
-      select attendee_id from promo_codes where attendee_id = any(${ids}::bigint[])
-      group by attendee_id having count(*) > 1) d`;
-  const expected = Math.min(freeCodes, 300);
-  check(
-    "300 guests race for codes",
-    got === expected && none === 300 - expected && dupes === 0,
-    `${freeCodes} free codes, ${got} given, ${none} told "no codes", ${dupes} guests with 2 codes`,
-  );
+  const none = claims.filter((r) => r[0].r.status === "out_of_stock").length;
+  const [{ stock: left }] = await sql`select stock from reward_tiers where id = ${limited}`;
+  check("300 guests race for 200 gifts", got === 200 && none === 100 && Number(left) === 0, `${got} given, ${none} told "none left", ${left} in stock`);
+
 } finally {
   await cleanup();
+  await sql`delete from reward_tiers where name = 'race-test gift'`;
   await sql.end();
 }
 

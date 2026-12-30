@@ -12,6 +12,7 @@ import { BrandMark } from "../../ui.tsx";
 import { claimCodeAction } from "./actions.ts";
 import { PassportBootstrap } from "./bootstrap.tsx";
 import { StampBoard } from "./stamp-board.tsx";
+import { Voucher } from "./voucher.tsx";
 import { CollectHelp } from "./collect-help.tsx";
 import { SignOut } from "./sign-out.tsx";
 
@@ -58,10 +59,6 @@ export default async function PassportPage({
 
   const stamps = counted.map((b) => ({ id: b.id, name: b.name, location: b.location, stamped: b.stamped }));
 
-  // A physical prize waiting to be handed over: the QR is for the prize booth.
-  const prizeWaiting = p.tiers.some(
-    (tier) => tier.kind === "physical" && !tier.claimed && p.done >= tier.threshold && tier.isActive && tier.stock !== 0,
-  );
   const qr = await qrSvg(staffGuestUrl(await appOrigin(), attendee.redeemCode));
 
   return (
@@ -121,8 +118,12 @@ export default async function PassportPage({
                       {s.revealCode}
                     </button>
                   </form>
+                ) : tier.kind === "prompt_bank" ? (
+                  <a className="btn small" href={`/p/${attendee.token}/prompts`}>
+                    {s.openPrompts}
+                  </a>
                 ) : (
-                  <span className="pill ready">{s.tierReady}</span>
+                  <Voucher token={attendee.token} tier={tier} done={p.done} total={p.total} lang={attendee.lang} />
                 )}
               </div>
             );
@@ -132,7 +133,7 @@ export default async function PassportPage({
 
       <section className="closing" aria-label={s.qrTitle}>
         <h2 className="closing-title">{s.qrTitle}</h2>
-        <p className="closing-sub">{prizeWaiting ? s.qrPrize : s.qrStation}</p>
+        <p className="closing-sub">{s.qrStation}</p>
         {/* SVG generated server-side by the qrcode library from our own URL. */}
         <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
         <p className="redeem-code" aria-label={s.cardCode}>

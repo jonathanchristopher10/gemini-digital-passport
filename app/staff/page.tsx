@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
 
-import { booths, findByRedeemCode } from "@/lib/queries.ts";
+import { booths, findByRedeemCode, findVoucher } from "@/lib/queries.ts";
 import { isValidRedeemCode } from "@/lib/token.ts";
 
 import { requireStaff } from "./session.ts";
+import { Scanner } from "./scanner.tsx";
 import { StaffBar } from "./staff-bar.tsx";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Staff home, for every role: find a guest by QR or card code.
+ * Staff home, for every role: find a guest by QR, card code or voucher barcode.
  * Scanning a guest's QR with the phone camera skips this page and opens the
  * guest directly.
  */
@@ -25,6 +26,12 @@ export default async function FindGuestPage({
   // An exact card code goes straight to the guest.
   const code = query.toUpperCase().replace(/\s+/g, "");
   if (isValidRedeemCode(code) && (await findByRedeemCode(code))) redirect(`/staff/g/${code}`);
+
+  // A voucher barcode goes to that guest, with the gift ready to mark.
+  if (/^\d{8}$/.test(code)) {
+    const voucher = await findVoucher(code);
+    if (voucher) redirect(`/staff/g/${voucher.redeemCode}?v=${voucher.tierId}`);
+  }
 
   const allBooths = await booths();
   const station = allBooths.find((b) => b.id === session.boothId);
@@ -43,20 +50,22 @@ export default async function FindGuestPage({
           </span>
         ) : session.role === "prize" ? (
           <span>
-            Scan the QR on the guest&apos;s stamp card with your phone camera, or type the code under it.
-            Check it opens on their own phone, then mark each prize as given.
+            Tap <strong>Claim</strong> on the guest&apos;s phone, scan the barcode it shows, then tap{" "}
+            <strong>Mark as given</strong>. Don&apos;t accept a screenshot.
           </span>
         ) : (
           <span>
-            Scan a guest&apos;s QR with your phone camera, or search below. Admins can add any stamp and mark
+            Scan a guest&apos;s QR or voucher barcode, or type its code. Admins can add any stamp and mark
             any prize.
           </span>
         )}
       </section>
 
+      <Scanner />
+
       <form method="get" className="card">
         <label>
-          Card code
+          Card or voucher code
           <input
             name="q"
             defaultValue={query}
@@ -74,7 +83,7 @@ export default async function FindGuestPage({
       {query ? (
         <section className="card">
           <p className="muted">
-            No guest has the code &ldquo;{query}&rdquo;. Check it, or ask them to sign in with Google to see their
+            No guest or voucher has the code &ldquo;{query}&rdquo;. Check it, or ask them to sign in with Google to see their
             code.
           </p>
         </section>

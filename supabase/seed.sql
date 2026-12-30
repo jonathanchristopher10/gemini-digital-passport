@@ -1,5 +1,4 @@
--- Test data: 4 booths, 2 tags each (1 spare), 3 prize tiers and 200 fake
--- promo codes. A booth's blurb is its location in words; empty shows "coming
+-- Test data: 4 booths, 2 tags each (1 spare), and 3 prizes. A booth's blurb is its location in words; empty shows "coming
 -- soon" on the stamp card.
 --
 -- Safe to run again. On a database that already has booths it renames them
@@ -35,21 +34,16 @@ begin
   end if;
 
   -- Prizes -------------------------------------------------------------------
-  if exists (select 1 from redemptions) then
-    raise notice 'Prizes kept: some were already given. Run db:reset first to replace them.';
+  if exists (select 1 from redemptions) or exists (select 1 from vouchers) then
+    raise notice 'Prizes kept: some were already claimed. Run db:reset first to replace them.';
   else
     delete from promo_codes;
     delete from reward_tiers;
-    insert into reward_tiers (threshold, name, kind, stock) values
-      (2, 'HYROX sweatband',              'physical',   300),
-      (3, 'HYROX gym towel',              'physical',   150),
-      (4, '10% off your next HYROX race', 'promo_code', null);
-
-    -- Fake codes for testing. Replace with real codes before the event.
-    insert into promo_codes (tier_id, code)
-    select (select id from reward_tiers where kind = 'promo_code'),
-           'TEST-RACE-' || lpad(g::text, 4, '0')
-    from generate_series(1, 200) g;
+    -- Stock numbers are placeholders: set the real quota before the event.
+    insert into reward_tiers (threshold, name, kind, stock, note) values
+      (1, 'Prompt bank',                'prompt_bank', null, null),
+      (2, 'Free FnB',                   'physical',    300,  'FnB opens at 16.00 WIB.'),
+      (4, 'Gemini special merchandise', 'physical',    150,  null);
   end if;
 end;
 $$;

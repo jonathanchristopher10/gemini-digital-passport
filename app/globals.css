@@ -416,6 +416,20 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.7); }
 
 .sheet-qr { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .sheet-body .link-button { align-self: center; }
+.claim { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.voucher { text-align: center; }
+.voucher .link-button { align-self: center; }
+.voucher-steps { list-style: none; display: flex; align-items: center; padding: 6px 0 10px; }
+.voucher-steps li { position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #5a5e63; color: var(--muted); display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; }
+.voucher-steps li.line { flex: 1; width: auto; height: 0; border: 0; border-top: 3px dashed #5a5e63; border-radius: 0; }
+.voucher-steps li.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.voucher-steps li.line.on { background: none; border-top: 5px solid var(--brand); }
+/* White, whatever the theme: scanners need black on white. */
+.barcode { background: #fff; color: #000; border: 2px dashed #b9bcc1; border-radius: 16px; padding: 18px 8px 14px; }
+.barcode svg { display: block; width: 100%; height: 96px; }
+.barcode p { margin-top: 10px; font-weight: 700; letter-spacing: 0.04em; }
+.prompt-placeholder { width: 100%; text-align: left; border: 2px dashed var(--line); border-radius: 16px; padding: 18px 20px; background: var(--card); }
+.scanner { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
 .map-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; aspect-ratio: 16 / 10; border: 2px dashed var(--line); border-radius: 14px; background: var(--card-2); color: var(--muted); font-size: 0.85rem; }
 
 

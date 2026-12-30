@@ -1,6 +1,6 @@
 # Test plan: 5 booths with NTAG 215 tags
 
-> **30 Dec:** the card now has **4 stamps**, prizes at 2, 3 and 4, and tapping a
+> **30 Dec:** the card now has **4 stamps**, prizes at 1, 2 and 4, and tapping a
 > stamp shows its booth's location. Read "5" as 4 below; booth prompts are off
 > the stamp card for now.
 
