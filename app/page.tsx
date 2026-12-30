@@ -53,7 +53,7 @@ export default async function Home({
             {s.cta}
           </a>
           <p className="hero-alt">
-            {s.alreadyStarted} <a href={`/recover?lang=${lang}`}>{s.findCard}</a>
+            {s.alreadyStarted} <a href={`/register?lang=${lang}`}>{s.signIn}</a>
           </p>
         </div>
       </section>

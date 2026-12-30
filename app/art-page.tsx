@@ -6,13 +6,14 @@ import { LangSwitch } from "./lang-switch.tsx";
 import { BackLink } from "./ui.tsx";
 
 /**
- * Full-bleed art layout shared by registration and recovery: event photo
+ * Full-bleed art layout shared by signing in: event photo
  * fading into black, back link and language switch on top, a big headline,
  * then the form card.
  */
 export function ArtPage({
   lang,
   path,
+  next,
   back,
   photo,
   title,
@@ -22,6 +23,8 @@ export function ArtPage({
 }: {
   lang: Lang;
   path: string;
+  /** Kept when the language changes: the station tap to finish after signing in. */
+  next?: string | null;
   back: string;
   photo: string;
   title: string;
@@ -38,7 +41,7 @@ export function ArtPage({
       <div className="art-body">
         <div className="top-row">
           <BackLink href={back}>{t(lang).back}</BackLink>
-          <LangSwitch lang={lang} path={path} />
+          <LangSwitch lang={lang} path={path} next={next} />
         </div>
         <header className="art-head">
           <div className="accent-rule" />

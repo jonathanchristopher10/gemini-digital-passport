@@ -8,7 +8,7 @@ import { ArrowIcon, LockIcon } from "../ui.tsx";
 import { registerAction, type RegisterState } from "./actions.ts";
 
 /** Reads (or creates) this browser's device id for the soft device check. */
-export function useDeviceId(): string {
+function useDeviceId(): string {
   const [did, setDid] = useState("");
   useEffect(() => {
     try {
@@ -25,39 +25,10 @@ export function useDeviceId(): string {
   return did;
 }
 
-/** Test mode only (SHOW_LOGIN_LINKS=1): the login link, so nobody waits for email. */
-export function TestModeLink({ href }: { href: string | null }) {
-  return (
-    <div className="test-mode">
-      <strong>Test mode</strong>
-      {href ? (
-        <>
-          <span>No email needed. This button only shows in test mode.</span>
-          <a className="btn small" href={href}>
-            Open the stamp card
-          </a>
-        </>
-      ) : (
-        <span>No stamp card uses that email.</span>
-      )}
-    </div>
-  );
-}
-
 export function RegisterForm({ lang }: { lang: Lang }) {
   const s = t(lang);
   const did = useDeviceId();
   const [state, action, pending] = useActionState<RegisterState, FormData>(registerAction, {});
-
-  if (state.sentTo) {
-    return (
-      <div className="form-card">
-        <h2>{s.alreadyTitle}</h2>
-        <p className="muted">{s.alreadyBody(state.sentTo)}</p>
-        {state.devLink ? <TestModeLink href={state.devLink} /> : null}
-      </div>
-    );
-  }
 
   return (
     <form action={action} className="form-card">
@@ -67,24 +38,11 @@ export function RegisterForm({ lang }: { lang: Lang }) {
         <span className="field-label">{s.name}</span>
         <input
           name="name"
-          autoComplete="name"
+          autoComplete="nickname"
           required
-          maxLength={80}
+          maxLength={40}
           placeholder={s.namePh}
           aria-invalid={state.field === "name"}
-        />
-      </label>
-      <label className="field">
-        <span className="field-label">{s.email}</span>
-        <input
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          required
-          maxLength={200}
-          placeholder={s.emailPh}
-          aria-invalid={state.field === "email"}
         />
       </label>
       <label className="field">

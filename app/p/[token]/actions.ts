@@ -15,7 +15,7 @@ export async function claimCodeAction(form: FormData): Promise<void> {
   if (!isValidToken(token) || !Number.isInteger(tierId)) redirect("/");
 
   const attendee = await findByToken(token);
-  if (!attendee) redirect("/recover");
+  if (!attendee) redirect("/register");
 
   const tier = (await tiers()).find((x) => x.id === tierId);
   if (!tier || tier.kind !== "promo_code") redirect(`/p/${token}`);

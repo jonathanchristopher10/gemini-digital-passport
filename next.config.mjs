@@ -14,7 +14,7 @@ const tunnelHost = (() => {
 const noStore = [
   { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
-  // Passport and login URLs carry the guest's token. Never leak it.
+  // Passport URLs carry the guest's token, sign-in URLs a one-time code.
   { key: "Referrer-Policy", value: "no-referrer" },
 ];
 
@@ -26,11 +26,15 @@ const nextConfig = {
       allowedOrigins: ["localhost:3000", ...(tunnelHost ? [tunnelHost] : [])],
     },
   },
+  async redirects() {
+    // Old "find my card" links.
+    return [{ source: "/recover", destination: "/register", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/b/:code", headers: noStore },
       { source: "/p/:token", headers: noStore },
-      { source: "/login/:token", headers: noStore },
+      { source: "/auth/:path*", headers: noStore },
     ];
   },
 };

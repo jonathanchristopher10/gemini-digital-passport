@@ -26,10 +26,3 @@ export function formatPhone(e164: string): string {
   if (d.length < 9) return e164;
   return `+${d.slice(0, 2)} ${d.slice(2, 5)}-${d.slice(5, 9)}-${d.slice(9)}`;
 }
-
-/** jonathan@gmail.com -> jo•••@gmail.com, to say where a link went. */
-export function maskEmail(email: string): string {
-  const [user, domain] = email.split("@");
-  if (!domain) return "•••";
-  return `${user.slice(0, 2)}•••@${domain}`;
-}

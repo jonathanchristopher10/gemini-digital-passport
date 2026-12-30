@@ -5,7 +5,7 @@
  *   created / duplicate        -> progress screen
  *   tag or booth unavailable   -> clear message
  *   no cookie                  -> tiny page that restores from localStorage
- *   no cookie, no localStorage -> /recover
+ *   no cookie, no localStorage -> /register (sign in with Google)
  */
 
 import { NextResponse, type NextRequest } from "next/server";
@@ -45,10 +45,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
 }
 
 function noSessionResponse(req: NextRequest, code: string): Response {
-  // r=1 means we already tried restoring once; stop looping and recover.
+  // r=1 means we already tried restoring once; stop looping and ask them to sign in.
   if (req.nextUrl.searchParams.get("r") === "1") {
     return NextResponse.redirect(
-      new URL(`/recover?next=${encodeURIComponent(`/b/${code}`)}`, req.url),
+      new URL(`/register?next=${encodeURIComponent(`/b/${code}`)}`, req.url),
     );
   }
   return htmlResponse(restorePage(code));
@@ -130,24 +130,24 @@ function unknownTagPage(): string {
  */
 function restorePage(code: string): string {
   const back = `/b/${code}?r=1`;
-  const recover = `/recover?next=${encodeURIComponent(`/b/${code}`)}`;
+  const signIn = `/register?next=${encodeURIComponent(`/b/${code}`)}`;
   return renderPage({
     title: "One moment",
     tone: "neutral",
     body: `<h1>One moment…</h1>
 <div class="rule"></div>
 <p class="sub">Finding your stamp card.</p>
-<noscript><p class="sub"><a class="link" href="${recover}">Find my card</a></p></noscript>`,
+<noscript><p class="sub"><a class="link" href="${signIn}">Sign in</a></p></noscript>`,
     head: `<script>
 (function(){
   try{
     var pid=localStorage.getItem("pid"),did=localStorage.getItem("did");
-    if(!pid){location.replace(${JSON.stringify(recover)});return}
+    if(!pid){location.replace(${JSON.stringify(signIn)});return}
     fetch("/api/session/restore",{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({pid:pid,did:did})})
       .then(function(){location.replace(${JSON.stringify(back)})},
             function(){location.replace(${JSON.stringify(back)})});
-  }catch(e){location.replace(${JSON.stringify(recover)})}
+  }catch(e){location.replace(${JSON.stringify(signIn)})}
 })();
 </script>`,
   });

@@ -6,7 +6,7 @@
 
 import { db } from "./db.ts";
 import type { Lang } from "./i18n.ts";
-import { newRedeemCode, newToken, sha256 } from "./token.ts";
+import { newRedeemCode, newToken } from "./token.ts";
 
 export interface Attendee {
   id: number;
@@ -15,7 +15,6 @@ export interface Attendee {
   name: string;
   /** Not asked any more; null for new guests. */
   phone: string | null;
-  email: string;
   lang: Lang;
   interest: string | null;
   createdAt: string;
@@ -29,7 +28,6 @@ const toAttendee = (r: Row): Attendee => ({
   redeemCode: String(r.redeem_code),
   name: String(r.name),
   phone: r.phone == null ? null : String(r.phone),
-  email: String(r.email),
   lang: r.lang === "id" ? "id" : "en",
   interest: r.interest == null ? null : String(r.interest),
   createdAt: new Date(String(r.created_at)).toISOString(),
@@ -38,8 +36,8 @@ const toAttendee = (r: Row): Attendee => ({
 // --- guests -----------------------------------------------------------------
 
 export interface NewAttendee {
+  googleSub: string;
   name: string;
-  email: string;
   lang: Lang;
   interest: string | null;
   consentVersion: string;
@@ -47,35 +45,33 @@ export interface NewAttendee {
 }
 
 /**
- * Create a passport. If the email is already registered, return the
- * existing guest instead (the caller sends them a login link, never the
- * passport itself).
+ * Create a passport for a Google account, or return the one it already has.
  */
-export async function createAttendee(
-  input: NewAttendee,
-): Promise<{ created: Attendee } | { existing: Attendee }> {
+export async function createAttendee(input: NewAttendee): Promise<Attendee> {
   const sql = db();
   for (let attempt = 0; attempt < 5; attempt++) {
     const rows = await sql`
       insert into attendees
-        (token, redeem_code, name, email, lang, interest,
+        (token, redeem_code, google_sub, name, lang, interest,
          consent_version, consent_at, first_did)
       values
-        (${newToken()}, ${newRedeemCode()}, ${input.name},
-         ${input.email}, ${input.lang}, ${input.interest},
+        (${newToken()}, ${newRedeemCode()}, ${input.googleSub}, ${input.name},
+         ${input.lang}, ${input.interest},
          ${input.consentVersion}, now(), ${input.did})
       on conflict do nothing
       returning *`;
-    if (rows[0]) return { created: toAttendee(rows[0]) };
+    if (rows[0]) return toAttendee(rows[0]);
 
-    const existing = await sql`
-      select * from attendees
-      where lower(email) = lower(${input.email})
-      order by id limit 1`;
-    if (existing[0]) return { existing: toAttendee(existing[0]) };
+    const existing = await findByGoogleSub(input.googleSub);
+    if (existing) return existing;
     // Otherwise a token or redeem code collided (very rare): try again.
   }
   throw new Error("Could not create attendee");
+}
+
+export async function findByGoogleSub(sub: string): Promise<Attendee | null> {
+  const rows = await db()`select * from attendees where google_sub = ${sub}`;
+  return rows[0] ? toAttendee(rows[0]) : null;
 }
 
 export async function findByToken(token: string): Promise<Attendee | null> {
@@ -90,12 +86,6 @@ export async function findById(id: number): Promise<Attendee | null> {
 
 export async function findByRedeemCode(code: string): Promise<Attendee | null> {
   const rows = await db()`select * from attendees where redeem_code = ${code.toUpperCase()}`;
-  return rows[0] ? toAttendee(rows[0]) : null;
-}
-
-export async function findByEmail(email: string): Promise<Attendee | null> {
-  const rows = await db()`
-    select * from attendees where lower(email) = lower(${email}) order by id limit 1`;
   return rows[0] ? toAttendee(rows[0]) : null;
 }
 
@@ -298,41 +288,7 @@ export async function logPromptEvent(
     select ${attendeeId}, id, ${kind} from prompts where id = ${promptId}`;
 }
 
-// --- email login links ------------------------------------------------------
-
-const LINK_TTL_MINUTES = 15;
-
-export async function createLoginLink(attendeeId: number, secret: string): Promise<void> {
-  await db()`
-    insert into login_links (attendee_id, token_hash, expires_at)
-    values (${attendeeId}, ${sha256(secret)},
-            now() + make_interval(mins => ${LINK_TTL_MINUTES}))`;
-}
-
-/** Use a link once. Returns the guest's passport token, or null. */
-export async function consumeLoginLink(secret: string): Promise<string | null> {
-  const rows = await db()`
-    with used as (
-      update login_links set used_at = now()
-      where token_hash = ${sha256(secret)} and used_at is null and expires_at > now()
-      returning attendee_id
-    )
-    select a.token from used join attendees a on a.id = used.attendee_id`;
-  return rows[0] ? String(rows[0].token) : null;
-}
-
-// --- rate limits and log ----------------------------------------------------
-
-export async function countRate(key: string, windowMs: number): Promise<number> {
-  const rows = await db()`
-    select count(*)::int as n from rate_events
-    where key = ${key} and created_at > now() - make_interval(secs => ${windowMs / 1000})`;
-  return Number(rows[0].n);
-}
-
-export async function addRate(key: string): Promise<void> {
-  await db()`insert into rate_events (key) values (${key})`;
-}
+// --- log --------------------------------------------------------------------
 
 export async function logEvent(
   kind: string,
@@ -354,7 +310,6 @@ export async function searchAttendees(query: string, limit = 20): Promise<Attend
     select * from attendees
     where redeem_code = ${q.toUpperCase()}
        or name ilike ${"%" + q + "%"}
-       or lower(email) like lower(${"%" + q + "%"})
        or (${digits.length >= 4} and replace(phone, '+', '') like ${"%" + digits + "%"})
     order by id desc limit ${limit}`;
   return rows.map(toAttendee);

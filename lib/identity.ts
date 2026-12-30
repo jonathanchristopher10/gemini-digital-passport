@@ -4,7 +4,7 @@
  *
  *   1. pid cookie                       -- almost every tap stops here
  *   2. token from localStorage, posted  -- /api/session/restore
- *   3. nothing                          -- /recover (email login link)
+ *   3. nothing                          -- /register (sign in with Google)
  *
  * An NFC tap opens the phone's DEFAULT browser, which may not be the one the
  * guest registered in, so rungs 2 and 3 are normal, not errors.

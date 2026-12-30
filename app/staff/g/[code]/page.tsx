@@ -88,8 +88,6 @@ export default async function GuestPage({
       <section className="card">
         <h2>{attendee.name}</h2>
         <dl className="facts">
-          <dt>Email</dt>
-          <dd>{attendee.email}</dd>
           <dt>Code</dt>
           <dd className="code" style={{ fontSize: "1.05rem" }}>
             {attendee.redeemCode}
@@ -108,8 +106,8 @@ export default async function GuestPage({
         </div>
         {history.deviceFlags > 0 ? (
           <p className="notice warn small">
-            This card was opened on more than one phone. Not proof of anything on its own; just check the email
-            carefully before giving a prize.
+            This card was opened in more than one phone or browser. That is normal after signing in again; just
+            make sure it is open on their own phone before giving a prize.
           </p>
         ) : null}
       </section>
@@ -172,8 +170,8 @@ export default async function GuestPage({
         <h2>Prizes</h2>
         {showPrizes ? (
           <p className="verify">
-            Ask them to <strong>say their email</strong>, then check it matches the one above. Don&apos;t read it
-            out to them.
+            Ask them to <strong>open their stamp card on their own phone</strong>, then check the code matches the
+            one above. Don&apos;t accept a screenshot.
           </p>
         ) : null}
         <div className="tiers">

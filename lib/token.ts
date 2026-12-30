@@ -1,12 +1,12 @@
 /**
  * Guest tokens, redeem codes and the session cookie.
  *
- * The token IS the guest's identity: whoever holds the passport link is that
- * guest. So it is long, random, and never derived from personal data.
+ * The token is the guest's session: guests get it by signing in with Google.
+ * It is long, random, and never derived from personal data.
  * (Pattern borrowed from the earlier prototype.)
  */
 
-import { createHash, randomInt } from "node:crypto";
+import { randomInt } from "node:crypto";
 
 /** Base32 without look-alike characters (0/O, 1/I/L). 31 symbols. */
 export const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -36,15 +36,6 @@ export const newToken = () => randomString(TOKEN_LENGTH);
 export const newRedeemCode = () => randomString(REDEEM_LENGTH);
 export const isValidToken = (v: unknown): v is string => hasShape(v, TOKEN_LENGTH);
 export const isValidRedeemCode = (v: unknown): v is string => hasShape(v, REDEEM_LENGTH);
-
-/** Long random secret for email login links; only its hash is stored. */
-export function newLinkSecret(): string {
-  return randomString(32);
-}
-
-export function sha256(value: string): string {
-  return createHash("sha256").update(value).digest("hex");
-}
 
 /**
  * SameSite=Lax, not Strict: an NFC tap is a top-level navigation, and Strict

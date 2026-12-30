@@ -30,9 +30,9 @@ function check(name: string, ok: boolean, detail: string) {
 async function makeGuest(i: number) {
   const tag = `${i}-${randomUUID().slice(0, 8)}`;
   const [a] = await sql`
-    insert into attendees (token, redeem_code, name, phone, email, consent_version, consent_at)
-    values (${newToken()}, ${newRedeemCode()}, ${"race-test-" + tag}, ${"+99" + Date.now() + i},
-            ${"race-" + tag + "@example.test"}, 'test', now())
+    insert into attendees (token, redeem_code, name, google_sub, consent_version, consent_at)
+    values (${newToken()}, ${newRedeemCode()}, ${"race-test-" + tag}, ${"race-test:" + tag},
+            'test', now())
     returning id, token`;
   return { id: Number(a.id), token: String(a.token) };
 }

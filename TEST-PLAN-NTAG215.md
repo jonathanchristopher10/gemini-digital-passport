@@ -24,13 +24,13 @@ What we build first, and how we test it before buying NTAG 424 DNA cards.
 | DB access | `postgres` (postgres.js), server only, transaction pooler on port 6543, `prepare: false` | Handles many short serverless connections |
 | Guest identity | A random token in the passport link, plus a cookie. No Supabase Auth | No login for guests |
 | Security | Row-level security on, with no public policies | The browser never talks to the database directly |
-| Email | Resend (free tier) | Recovery links. Use Resend's test sender until we have a domain |
+| Sign-in | Google | Account creation and getting back in. Set up in DEPLOY.md, step 3 |
 
 ### Tables
 
 | Table | Holds | Key rule |
 | --- | --- | --- |
-| `attendees` | token, name, email, consent time and version, language (phone column kept but not asked) | token and email are unique |
+| `attendees` | token, Google account ID, nickname, consent time and version, language (old email and phone columns kept but not asked) | token and Google account ID are unique |
 | `booths` | name, order, active?, counts toward the card? | — |
 | `tags` | code (in the link), booth, status. Later: 424 UID and last counter | code is unique |
 | `visits` | guest, booth, tag, source (nfc/manual/sync), time | **unique (guest, booth)** |
@@ -39,7 +39,6 @@ What we build first, and how we test it before buying NTAG 424 DNA cards.
 | `promo_codes` | code, tier, guest | a code goes to one guest only |
 | `prompts` | booth (empty means the Ultimate bank), language, title, text | — |
 | `prompt_events` | guest, prompt, type (view/copy/open), time | **this is the prompt count** |
-| `login_links` | guest, hashed token, expiry, used time | single use, expires in 15 min |
 | `events_log` | anything unusual: double taps, unknown tags, rate-limit hits | — |
 
 Test tiers for 5 booths: **2/5 prize A, 4/5 prize B, 5/5 Gemini Pro code
@@ -49,12 +48,11 @@ and the Ultimate Prompt Bank**.
 
 | Path | Who | What |
 | --- | --- | --- |
-| `/register` | guest | Name, email, consent. If the email already exists, we email a login link instead of creating a second passport |
+| `/register` | guest | Continue with Google. A new account then picks a nickname and consents; a known one goes to its passport |
 | `/p/[token]` | guest | The passport: stamps, unlocked booth prompts, tier progress, prize codes |
 | `/b/[code]` | guest | **The stamp page.** Plain HTML, at most 1 or 2 queries |
-| `/recover` | guest | Enter your email to get a login link |
 | `/login/[token]` | guest | Opens the login link and restores the passport |
-| `/staff/redeem` | staff | Find a guest, check name and email, give a prize tier |
+| `/staff/redeem` | staff | Find a guest, check the passport is open on their phone, give a prize tier |
 | `/staff/dashboard` | admin | Live counts, funnel, prompt count, stock, booth switches |
 
 ### Borrowed from the prototype
@@ -65,7 +63,7 @@ Files in `../gemini-nfc-stamp` to use as references:
 | --- | --- |
 | Rules enforced by unique constraints | `lib/db/schema.pg.sql` |
 | Plain HTML stamp page | `app/b/[code]/route.ts` |
-| One guest-recognition function (cookie, then browser copy, then recovery) | `lib/identity.ts` |
+| One guest-recognition function (cookie, then browser copy, then Google sign-in) | `lib/identity.ts` |
 | Server-set cookie with `SameSite=Lax` (`Strict` breaks NFC taps) | `lib/token.ts` |
 | Offline tap queue | `public/sw.js`, `app/api/visits/sync/route.ts` |
 | Booth order shuffled per guest | `lib/rules.ts` |
@@ -76,8 +74,8 @@ Files in `../gemini-nfc-stamp` to use as references:
 
 | Prototype problem | What we do instead |
 | --- | --- |
-| A typed phone number hands over the passport | A login link to the email on file |
-| Rate limit per IP (venue Wi-Fi shares one IP) | Limit per email and per device |
+| A typed phone number hands over the passport | Only a Google sign-in opens it |
+| Rate limit per IP (venue Wi-Fi shares one IP) | No limits by IP |
 | One prize per guest | Prize tiers |
 | 3 booths hard-coded | Booths come from the database |
 | SQLite + Neon dual setup | Supabase only |
@@ -100,7 +98,7 @@ Files in `../gemini-nfc-stamp` to use as references:
    flag.
 4. Seed the 5 booths, 5 tags, 3 tiers and test prompts.
 5. Put `DATABASE_URL` (pooler), `SESSION_SECRET`, `STAFF_PASSCODE`,
-   `ADMIN_PASSCODE`, `RESEND_API_KEY` and `APP_ORIGIN` in Vercel.
+   `ADMIN_PASSCODE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `APP_ORIGIN` in Vercel.
 6. Keep a reset script that clears guests and stamps but keeps booths and
    tags.
 
@@ -119,7 +117,7 @@ Files in `../gemini-nfc-stamp` to use as references:
 | Phone | Check |
 | --- | --- |
 | iPhone with Safari as default | Tap the top edge; a banner appears and opens the link |
-| iPhone with Chrome as default | Stamp still works, through the recovery steps if the cookie is missing |
+| iPhone with Chrome as default | Stamp still works, after a Google sign-in if the cookie is missing |
 | Android with Chrome | NFC on; opens without a banner |
 | Samsung with Samsung Internet | Same as above |
 | Android with NFC off | The passport shows how to turn NFC on |
@@ -134,11 +132,11 @@ Files in `../gemini-nfc-stamp` to use as references:
 | 2 | Register properly | Passport opens; 0/5 |
 | 3 | Tap booth 1 | "Stamp collected", 1/5, booth 1 prompts unlocked |
 | 4 | Tap booth 1 again | "Already collected"; still 1/5 |
-| 5 | Tap booth 2 in a different browser | Recognised (or sent to recovery); 2/5 |
+| 5 | Tap booth 2 in a different browser | Asked to sign in with Google, then stamped; 2/5 |
 | 6 | Reach 2/5 | Prize A unlocked |
 | 7 | Tap a booth with no signal, then reconnect | Shows "saved"; the stamp appears after reconnecting |
-| 8 | Register again with the same email | No new passport; a login link is emailed |
-| 9 | Recover by email | Link works once, then expires |
+| 8 | Sign in again with the same Google account | Same passport, no second one |
+| 9 | Sign out, or clear cookies, then sign in with Google | Same passport with all stamps |
 | 10 | View, copy and open prompts | Each shows on the dashboard as prompt count |
 | 11 | Give prize A twice to the same guest | The second attempt shows "already claimed" |
 | 12 | Reach 5/5 | Gemini Pro code shown, Ultimate Prompt Bank unlocked |

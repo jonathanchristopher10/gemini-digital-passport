@@ -1,22 +1,24 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
 import { t } from "@/lib/i18n.ts";
-import { testLoginLinks } from "@/lib/login.ts";
 import { appOrigin } from "@/lib/origin.ts";
 import { qrSvg, staffGuestUrl } from "@/lib/qr.ts";
 import { findByToken, passport } from "@/lib/queries.ts";
-import { isValidToken } from "@/lib/token.ts";
+import { isValidToken, PID_COOKIE } from "@/lib/token.ts";
 
 import { BrandMark } from "../../ui.tsx";
 import { claimCodeAction } from "./actions.ts";
 import { PassportBootstrap } from "./bootstrap.tsx";
 import { StampBoard } from "./stamp-board.tsx";
-import { StartOver } from "./start-over.tsx";
+import { SignOut } from "./sign-out.tsx";
 
 export const dynamic = "force-dynamic";
 
 /**
  * The stamp card: the guest's home screen, so it has no back link.
- * The URL is a bearer token, so the page shows the first name only; email
- * appears on staff screens only.
+ * Only opens in a browser signed in as this guest: a copied link asks for
+ * Google sign-in instead.
  */
 export default async function PassportPage({
   params,
@@ -39,12 +41,14 @@ export default async function PassportPage({
           <div className="accent-rule centered-rule small-rule" />
         </div>
         <p className="muted">{s.notFoundBody}</p>
-        <a className="btn" href="/recover">
-          {s.findCard}
+        <a className="btn" href="/register">
+          {s.signIn}
         </a>
       </div>
     );
   }
+
+  if ((await cookies()).get(PID_COOKIE)?.value !== token) redirect(`/register?lang=${attendee.lang}`);
 
   const s = t(attendee.lang);
   const p = await passport(attendee);
@@ -155,12 +159,10 @@ export default async function PassportPage({
       </section>
 
       <footer className="progress-foot">
-        {s.footBookmark}
-        <br />
-        {s.lostIt} <a href={`/recover?lang=${attendee.lang}`}>{s.findWithEmail}</a>
+        {s.footSignIn}
+        <SignOut label={s.signOut} />
       </footer>
 
-      {testLoginLinks() ? <StartOver /> : null}
     </div>
   );
 }

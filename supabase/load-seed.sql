@@ -2,8 +2,8 @@
 -- events. Run on a TEST database only (npm run seed:load), never on the event
 -- database. supabase/reset.sql removes it all.
 --
--- Guests are named "load-test-N", phones are +99… (not a real country code)
--- and emails end in @load.test, so they can never reach a real person.
+-- Guests are named "load-test-N", and their Google IDs start with "load:",
+-- so they can never match a real account.
 -- Tokens use the app's alphabet, so k6 can tap with them.
 
 do $$
@@ -15,15 +15,14 @@ begin
     return;
   end if;
 
-  insert into attendees (token, redeem_code, name, phone, email, lang, consent_version, consent_at)
+  insert into attendees (token, redeem_code, name, google_sub, lang, consent_version, consent_at)
   select
     (select string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + floor(random() * 31)::int, 1), '')
        from generate_series(1, 16) where g > 0),
     (select string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + floor(random() * 31)::int, 1), '')
        from generate_series(1, 6) where g > 0),
     'load-test-' || g,
-    '+99' || lpad(g::text, 9, '0'),
-    'guest' || g || '@load.test',
+    'load:' || g,
     case when g % 3 = 0 then 'en' else 'id' end,
     'load-test',
     now()

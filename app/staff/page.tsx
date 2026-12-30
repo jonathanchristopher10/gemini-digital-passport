@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { booths, findByRedeemCode, searchAttendees } from "@/lib/queries.ts";
+import { dayClock } from "@/lib/time.ts";
 import { isValidRedeemCode } from "@/lib/token.ts";
 
 import { requireStaff } from "./session.ts";
@@ -9,7 +10,7 @@ import { StaffBar } from "./staff-bar.tsx";
 export const dynamic = "force-dynamic";
 
 /**
- * Staff home, for every role: find a guest by QR, card code, name or email.
+ * Staff home, for every role: find a guest by QR, card code or nickname.
  * Scanning a guest's QR with the phone camera skips this page and opens the
  * guest directly.
  */
@@ -44,7 +45,7 @@ export default async function FindGuestPage({
         ) : session.role === "prize" ? (
           <span>
             Scan the QR on the guest&apos;s stamp card with your phone camera, or type the code under it.
-            Check their email out loud, then mark each prize as given.
+            Check it opens on their own phone, then mark each prize as given.
           </span>
         ) : (
           <span>
@@ -56,7 +57,7 @@ export default async function FindGuestPage({
 
       <form method="get" className="card">
         <label>
-          Card code, name or email
+          Card code or nickname
           <input
             name="q"
             defaultValue={query}
@@ -81,7 +82,7 @@ export default async function FindGuestPage({
                 <span>
                   <strong>{a.name}</strong>
                   <br />
-                  <span className="small muted">{a.email}</span>
+                  <span className="small muted">Registered {dayClock(a.createdAt)}</span>
                 </span>
                 <span className="code" style={{ fontSize: "1rem" }}>
                   {a.redeemCode}

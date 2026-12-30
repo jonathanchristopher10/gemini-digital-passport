@@ -1,7 +1,7 @@
 # Digital Passport (HYROX version for now)
 
 Guests collect a stamp at each station by tapping their phone on an NFC tag.
-There's no app and no password. Each stamp unlocks that station's **coach's
+They sign in with Google; there's no app to install. Each stamp unlocks that station's **coach's
 card** (technique, a target, a drill), prizes unlock at 2, 4 and 5 stamps,
 and a full card unlocks the **race-day plan**. It must handle **20,000 to
 30,000 guests**.
@@ -44,16 +44,13 @@ npm run dev                    # http://localhost:3000
 
 - **Staff:** `/staff/login` with `BOOTH_PASSCODE`, `PRIZE_PASSCODE` or
   `ADMIN_PASSCODE` (see "Who uses what").
-- **Email:** with no `RESEND_API_KEY`, login links are printed in the dev
-  server's log instead of sent.
-- **Test mode** (`SHOW_LOGIN_LINKS=1`):
-  - Login links show on screen as an "Open the stamp card" button, so nobody
-    waits for email.
-  - The login-link rate limits are off.
-  - The stamp card gets a "Start over as a new guest" button, for testing
-    again from 0/5.
-  - It's also fine on a Vercel preview. Vercel production ignores it, but
-    still never set it there.
+- **Google sign-in:** needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+  ([DEPLOY.md](DEPLOY.md), step 3). Test mode works without them.
+- **Test mode** (`TEST_MODE=1`):
+  - `/register` also shows "Test sign-in". The same name opens the same card;
+    a new name is a new guest at 0/5.
+  - Works on a Vercel preview too. Vercel production ignores it, but still
+    never set it there.
 - **Local database:** PGlite is Postgres compiled to WebAssembly, so it needs
   no Docker. Keep `DB_MAX_CONNECTIONS=1` with it. Docker works too
   (`npm run db:local`); then leave that setting empty.
@@ -104,7 +101,7 @@ where we win.
 | G2 | One generic prompt library at the end | **A prompt set for each booth**, unlocked by its stamp and matched to that booth's demo. The **Ultimate Prompt Bank** at 10/10. Each prompt has Copy and Open in Gemini buttons |
 | G3 | No plan for scale; load testing is one line | We **load-test at 30k guests before pitching** and show the numbers |
 | G4 | Weak signal: "event Wi-Fi recommended" | **Offline taps**: the stamp is saved on the phone and syncs once signal returns |
-| G5 | Guests have to log in by email | **No login**. The passport link and the browser remember the guest; email is only for recovery |
+| G5 | Guests have to log in by email | **One tap with Google**. The browser remembers the guest, and the same button opens the card on any phone |
 | G6 | No design for handing out prizes | The database allows **one prize per tier per guest**, and staff see "already claimed" |
 | G7 | No tracking of prize stock | **Live stock per tier**, and a switch to close a tier that runs out |
 | G8 | No plan for Gemini Pro codes | **A code pool**: each guest gets at most one code, given out safely under load |
@@ -124,7 +121,7 @@ but keep what worked.
 - The stamp page is plain HTML with no JavaScript framework, so it's fast on a
   bad network.
 - One function recognises the guest: the cookie first, then a copy kept in
-  the browser, then recovery.
+  the browser, then signing in with Google.
 - Taps made offline are queued, and booths can be switched off from the
   dashboard.
 - Each guest's booth order is shuffled.
@@ -137,8 +134,8 @@ but keep what worked.
 | C1 | Tag checking lives in one module, so moving from NTAG 215 (static link) to 424 DNA (signed link) changes only that module |
 | C2 | The QR fallback must not be a copy of the booth link. With 424 DNA, the usher scans the guest's QR instead |
 | C3 | Stamps synced from an offline phone must be verified by the server. With 424 DNA, the phone queues the signed tap data |
-| C4 | Never hand over a passport because someone typed a phone number. Send a login link to the email on file |
-| C5 | Rate-limit by email and device, never by IP. On venue Wi-Fi thousands of phones share one IP |
+| C4 | Never hand over a passport because someone typed a phone number. Only a Google sign-in opens it |
+| C5 | Never rate-limit by IP. On venue Wi-Fi thousands of phones share one IP |
 | C6 | Rewards come in tiers. A prize can be claimed once per tier, not once per guest |
 | C7 | The Prompt Bank is built in from day one, and every view, copy and open is counted |
 | C8 | The number of booths is a setting, never hard-coded |
@@ -151,17 +148,17 @@ but keep what worked.
 ```
 Guest phone --tap NFC tag--> /b/<code>  (check tag -> add stamp -> unlock prompts)
 Passport /p/<token>: stamps, booth prompts, tier progress, Ultimate Prompt Bank
-Prize desk: find guest -> check name and email -> give the prize (once per tier)
+Prize desk: find guest -> check the card is open on their phone -> give the prize (once per tier)
 Dashboard: live counts, funnel, prompt count, stock, booth switches
 Supabase Postgres (Singapore): constraints enforce every rule
 ```
 
 **Stack:** Next.js on Vercel (Singapore), Supabase Postgres (Singapore), and
-Resend for login emails.
+Google for sign-in. We store Google's account ID and a nickname, never the
+email, Google name or photo.
 
 **Tables:** `attendees`, `booths`, `tags`, `visits`, `reward_tiers`,
-`redemptions`, `promo_codes`, `prompts`, `prompt_events`, `login_links`,
-`events_log`. Details are in [TEST-PLAN-NTAG215.md](TEST-PLAN-NTAG215.md).
+`redemptions`, `promo_codes`, `prompts`, `prompt_events`, `events_log`. Details are in [TEST-PLAN-NTAG215.md](TEST-PLAN-NTAG215.md).
 
 ## 5. Phases
 
@@ -184,7 +181,7 @@ test steps are in [TEST-PLAN-NTAG215.md](TEST-PLAN-NTAG215.md).
 ## 7. Open questions
 
 Already decided: the database is Supabase, the first test uses 5 booths, and
-recovery is by email link.
+guests sign in with Google (30 Dec).
 
 | # | Question |
 | --- | --- |
@@ -198,6 +195,6 @@ recovery is by email link.
 | 8 | Can "Open in Gemini" pre-fill the prompt? It needs checking on the web and in the app. The fallback is copy, then open |
 | 9 | Who buys and programs the 424 DNA cards? How many ushers per booth? |
 | 10 | Is there event Wi-Fi? How good is mobile signal at the venue? |
-| 11 | Registration fields: name and email only (phone removed 19 Dec). Does Google need more, or a phone for WhatsApp follow-ups? |
+| 11 | What happens to guests with no Google account, or who refuse to use it? |
 | 12 | Who owns the guest data, and when is it deleted? |
-| 13 | Which email domain sends the login links? |
+| 13 | Which domain will the event use? Google sign-in is registered to it |

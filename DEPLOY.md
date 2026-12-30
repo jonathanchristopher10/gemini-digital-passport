@@ -8,8 +8,9 @@ into Vercel and your own `.env.local`, never into chat, docs or code.
 
 ## 1. Supabase: get the connection string
 
-The project already has the tables, the 5 booths, 10 tags, prompts and test
-prize codes. Nothing to create.
+The project already has the 5 booths, 10 tags, prompts and test prize codes.
+It needs `supabase/migrations/20261230000000_google_sign_in.sql` **before** the
+Google version is deployed. The older version keeps working after it.
 
 1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and pick
    **gemini-digital-passport**.
@@ -44,7 +45,29 @@ prize codes. Nothing to create.
 To go back to the local database, put the old `DATABASE_URL` and
 `DB_MAX_CONNECTIONS=1` back.
 
-## 3. Vercel: import the repo
+## 3. Google sign-in
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com), create a
+   project, and go to **Google Auth Platform**.
+2. **Branding:** app name, support email, home page, and a privacy policy
+   link on the same domain.
+3. **Audience:** External, then **Publish app**. Don't leave it in *Testing*.
+4. **Data access:** add `openid` only. Nothing else is needed.
+5. **Clients → Create client → Web application.** Under *Authorized redirect
+   URIs* add exactly:
+   - `https://gemini-digital-passport.vercel.app/auth/google/callback`
+   - the same path on the event domain, once it exists
+   - `http://localhost:3000/auth/google/callback`
+6. Keep the client ID and secret for step 4. Never put the secret in chat,
+   docs or code.
+
+Without brand verification, Google shows guests the domain instead of the app
+name. Start it early: it needs a domain you own (not `vercel.app`).
+
+**Don't delete or replace this Google project during the event.** Create it in
+the account that will own it for good.
+
+## 4. Vercel: import the repo
 
 1. [vercel.com/new](https://vercel.com/new) → **Import Git Repository**.
    If the repo isn't listed, click **Adjust GitHub App Permissions** and give
@@ -55,19 +78,21 @@ To go back to the local database, put the old `DATABASE_URL` and
    | Name | Value |
    | --- | --- |
    | `DATABASE_URL` | the pooler URI from step 1 |
+   | `GOOGLE_CLIENT_ID` | from step 3 |
+   | `GOOGLE_CLIENT_SECRET` | from step 3 |
    | `SESSION_SECRET` | a new random value (command below) |
    | `BOOTH_PASSCODE` | passcode for station crew (add a stamp for their station when a tag fails) |
    | `PRIZE_PASSCODE` | a different passcode for prize crew (mark prizes as given) |
    | `ADMIN_PASSCODE` | a third, longer passcode for admins (everything, plus the dashboard) |
    | `EVENT_TZ` | `Asia/Jakarta` (times on staff screens) |
-   | `APP_ORIGIN` | `https://gemini-digital-passport.vercel.app` (fix in step 4 if Vercel gives a different address) |
+   | `APP_ORIGIN` | `https://gemini-digital-passport.vercel.app` (fix below if Vercel gives a different address) |
    | `DEFAULT_COUNTRY_CODE` | `62` |
 
    Make a secret:
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-   Don't add `DB_MAX_CONNECTIONS` or `SHOW_LOGIN_LINKS` here.
+   Don't add `DB_MAX_CONNECTIONS` or `TEST_MODE` here.
 4. Click **Deploy**. When it finishes, copy the address Vercel shows. If it
    differs from `APP_ORIGIN`, change `APP_ORIGIN` under **Settings →
    Environment Variables**, then **Deployments → ⋯ → Redeploy**.
@@ -76,20 +101,22 @@ The app runs in Singapore (`sin1`, set in `vercel.json`), next to the
 database. You don't need Vercel's Supabase integration: the one connection
 string is all the app uses.
 
-## 4. Smoke test on a phone
+## 5. Smoke test on a phone
 
-1. Open the Vercel address on your phone and register.
+1. Open the Vercel address on your phone and sign in with Google.
 2. Open `/staff/login` and sign in with the staff passcode.
-3. No Resend key yet, so no email is sent. Login and welcome links are
-   written to **Vercel → your project → Logs**; search for `[email:dev]`.
+3. Open the site in another browser and sign in with the same Google account:
+   the same card must open.
+4. Open the link from an Instagram message: it must ask you to use Safari or
+   Chrome.
 
-**Test mode on the live site:** `SHOW_LOGIN_LINKS` is ignored on Vercel
-*production* on purpose. To use it, deploy a branch as a *preview*. Previews
-are behind Vercel's login by default, so phones tapping tags would hit a
-sign-in page. Only do this if you need test mode on phones; otherwise the
-logs in step 3 are enough.
+**Test mode:** `TEST_MODE` is ignored on Vercel *production* on purpose. To
+use it, deploy a branch as a *preview* with `TEST_MODE=1` set for Preview
+only. Google sign-in doesn't work on preview addresses (Google needs every
+address listed), so use "Test sign-in" there. Give previews their own test
+database, never the event one.
 
-## 5. Write the NFC tags
+## 6. Write the NFC tags
 
 1. In `.env.local`, set `APP_ORIGIN` to the Vercel address. Keep
    `DATABASE_URL` pointed at Supabase: the tag codes live in that database,
@@ -102,17 +129,6 @@ logs in step 3 are enough.
    write to a tag. Tag B for each booth is the spare.
 4. Tap each tag with one iPhone and one Android. Lock the tags only after the
    dry run passes; locking can't be undone.
-
-## 6. Real email (when ready)
-
-1. Sign up at [resend.com](https://resend.com) and add a domain you control.
-   Add the DNS records it shows, then wait for **Verified**.
-2. Create an API key.
-3. In Vercel, add `RESEND_API_KEY` and set `EMAIL_FROM`, e.g.
-   `HYROX Stamp Challenge <stamps@yourdomain.com>`. Redeploy.
-
-Free plan: 100 emails a day. For the event itself, use Pro ($20 a month,
-50,000 emails, no daily cap).
 
 ## Every later change
 

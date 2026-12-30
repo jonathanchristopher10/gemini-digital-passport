@@ -13,7 +13,7 @@ export const brand = {
   title: "HYROX Stamp Challenge",
   /** Full-bleed photo behind the registration header ("" for none). */
   heroImage: "/hero.jpg",
-  /** Where staff and emails say the prize is collected. */
+  /** Where staff screens say the prize is collected. */
   prizePlace: "prize booth",
 } as const;
 
