@@ -11,7 +11,7 @@ import { t, type Lang } from "@/lib/i18n.ts";
  * can't work, a second view shows the guest's QR for the usher to scan.
  */
 export function CollectHelp({
-  phone: detected,
+  phone,
   qr,
   cardCode,
   done,
@@ -27,7 +27,6 @@ export function CollectHelp({
   const s = t(lang);
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [phone, setPhone] = useState(detected);
   const [view, setView] = useState<"guide" | "qr">("guide");
   const [refreshing, startRefresh] = useTransition();
   const [checked, setChecked] = useState(false);
@@ -122,18 +121,9 @@ export function CollectHelp({
               </button>
             </>
           ) : (
-            <>
-              <button type="button" className="btn secondary" onClick={() => show("qr")}>
-                {s.noNfc}
-              </button>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => setPhone(phone === "android" ? "ios" : "android")}
-              >
-                {phone === "android" ? s.useIos : s.useAndroid}
-              </button>
-            </>
+            <button type="button" className="btn secondary" onClick={() => show("qr")}>
+              {s.noNfc}
+            </button>
           )}
         </div>
       </dialog>

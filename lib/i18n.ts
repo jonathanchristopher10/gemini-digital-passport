@@ -57,8 +57,6 @@ const en = {
     "Hold the top of your iPhone near the stamp at the booth.",
     "Tap the notification that appears to get your stamp.",
   ],
-  useAndroid: "Not on iPhone? See the Android steps",
-  useIos: "Not on Android? See the iPhone steps",
   noNfc: "Phone doesn't support NFC",
   showQrTitle: "Show your QR",
   qrSteps: [
@@ -145,8 +143,6 @@ const id: Dict = {
     "Dekatkan bagian atas iPhone ke stempel di booth.",
     "Ketuk notifikasi yang muncul untuk mendapat stempelmu.",
   ],
-  useAndroid: "Bukan iPhone? Lihat langkah Android",
-  useIos: "Bukan Android? Lihat langkah iPhone",
   noNfc: "Ponsel tidak mendukung NFC",
   showQrTitle: "Tunjukkan QR kamu",
   qrSteps: [
