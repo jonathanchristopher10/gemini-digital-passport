@@ -30,7 +30,7 @@ What we build first, and how we test it before buying NTAG 424 DNA cards.
 
 | Table | Holds | Key rule |
 | --- | --- | --- |
-| `attendees` | token, Google account ID, consent time and version, language (old name, email and phone columns kept but not asked) | token and Google account ID are unique |
+| `attendees` | token, Google account ID, language (old name, email and phone columns kept but not asked) | token and Google account ID are unique |
 | `booths` | name, order, active?, counts toward the card? | — |
 | `tags` | code (in the link), booth, status. Later: 424 UID and last counter | code is unique |
 | `visits` | guest, booth, tag, source (nfc/manual/sync), time | **unique (guest, booth)** |
@@ -48,7 +48,7 @@ and the Ultimate Prompt Bank**.
 
 | Path | Who | What |
 | --- | --- | --- |
-| `/register` | guest | Tick consent, then Continue with Google. A new account gets a passport; a known one goes back to its own |
+| `/register` | guest | Continue with Google. A new account gets a passport; a known one goes back to its own |
 | `/p/[token]` | guest | The passport: stamps, unlocked booth prompts, tier progress, prize codes |
 | `/b/[code]` | guest | **The stamp page.** Plain HTML, at most 1 or 2 queries |
 | `/login/[token]` | guest | Opens the login link and restores the passport |
@@ -128,7 +128,7 @@ Files in `../gemini-nfc-stamp` to use as references:
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| 1 | Register without ticking consent | Blocked, with a clear message |
+| 1 | Cancel on the Google screen | Back on the sign-in page, with a clear message |
 | 2 | Register properly | Passport opens; 0/5 |
 | 3 | Tap booth 1 | "Stamp collected", 1/5, booth 1 prompts unlocked |
 | 4 | Tap booth 1 again | "Already collected"; still 1/5 |

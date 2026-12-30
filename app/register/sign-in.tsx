@@ -40,10 +40,6 @@ export function SignIn({
         <form method="get" action="/auth/google" className="google-form">
           <input type="hidden" name="lang" value={lang} />
           {next ? <input type="hidden" name="next" value={next} /> : null}
-          <label className="check">
-            <input type="checkbox" name="consent" value="yes" required />
-            <span>{s.consent}</span>
-          </label>
           <button className="btn-google" type="submit">
             <GoogleLogo />
             {s.continueGoogle}

@@ -38,8 +38,6 @@ const en = {
   copyLink: "Copy link",
   errCancelled: "Sign-in was cancelled. Tap the button to try again.",
   errSignIn: "Sign-in didn't finish. Please try again, or ask the crew.",
-  consent: "I agree that my Google account ID, browser ID and activity at this event are used to run it, and deleted afterwards.",
-  errConsent: "Please tick the box to agree.",
 
   yourProgress: "Your progress",
   challengeComplete: "Challenge complete",
@@ -105,8 +103,6 @@ const id: Dict = {
   copyLink: "Salin link",
   errCancelled: "Proses masuk dibatalkan. Ketuk tombolnya untuk mencoba lagi.",
   errSignIn: "Proses masuk belum selesai. Coba lagi, atau tanya ke kru.",
-  consent: "Saya setuju ID akun Google, ID browser, dan aktivitas saya di acara ini dipakai untuk menjalankan acara, dan dihapus setelahnya.",
-  errConsent: "Silakan centang kotak persetujuan.",
 
   yourProgress: "Progresmu",
   challengeComplete: "Tantangan selesai",

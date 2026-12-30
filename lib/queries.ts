@@ -34,7 +34,6 @@ const toAttendee = (r: Row): Attendee => ({
 export interface NewAttendee {
   googleSub: string;
   lang: Lang;
-  consentVersion: string;
 }
 
 /**
@@ -45,10 +44,10 @@ export async function createAttendee(input: NewAttendee): Promise<Attendee> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const rows = await sql`
       insert into attendees
-        (token, redeem_code, google_sub, lang, consent_version, consent_at)
+        (token, redeem_code, google_sub, lang)
       values
         (${newToken()}, ${newRedeemCode()}, ${input.googleSub},
-         ${input.lang}, ${input.consentVersion}, now())
+         ${input.lang})
       on conflict do nothing
       returning *`;
     if (rows[0]) return toAttendee(rows[0]);

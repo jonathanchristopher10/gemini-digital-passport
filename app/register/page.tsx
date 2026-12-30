@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 /**
  * Sign in, for new and returning guests alike:
  *   already signed in   -> straight to the card (or the tap they came from)
- *   everyone else       -> consent, then Continue with Google
+ *   everyone else       -> Continue with Google
  */
 export default async function RegisterPage({
   searchParams,
@@ -35,7 +35,7 @@ export default async function RegisterPage({
 
   const lang = langFrom(sp);
   const s = t(lang);
-  const problem = sp.e === "cancelled" ? s.errCancelled : sp.e === "consent" ? s.errConsent : sp.e === "failed" ? s.errSignIn : null;
+  const problem = sp.e === "cancelled" ? s.errCancelled : sp.e === "failed" ? s.errSignIn : null;
   const count = (await booths()).filter((b) => b.counts).length;
   const here = `${await appOrigin()}/register?${new URLSearchParams({ lang, ...(next ? { next } : {}) })}`;
 

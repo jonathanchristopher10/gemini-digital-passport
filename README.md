@@ -139,7 +139,7 @@ but keep what worked.
 | C6 | Rewards come in tiers. A prize can be claimed once per tier, not once per guest |
 | C7 | The Prompt Bank is built in from day one, and every view, copy and open is counted |
 | C8 | The number of booths is a setting, never hard-coded |
-| C9 | Explicit consent checkbox at registration, saved with the time it was ticked |
+| C9 | Explicit consent checkbox at registration, saved with the time it was ticked. **Removed for now (30 Dec); decide before the event** |
 | C10 | At most 1 or 2 database round trips per tap |
 | C11 | Each visit and prize records which booth or desk gave it |
 
