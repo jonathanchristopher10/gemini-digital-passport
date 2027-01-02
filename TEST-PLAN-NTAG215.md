@@ -145,7 +145,6 @@ Files in `../gemini-nfc-stamp` to use as references:
 | 11 | Give prize A twice to the same guest | The second attempt shows "already claimed" |
 | 12 | Reach 5/5 | Gemini Pro code shown, Ultimate Prompt Bank unlocked |
 | 13 | Switch booth 3 off | Taps there show "booth not running" |
-| 14 | Drop booth 3 from the card | Completion becomes 4 booths for everyone |
 | 15 | Check the dashboard | Counts match what we did |
 
 ## 8. Database and load test

@@ -8,20 +8,20 @@ import { qrSvg, staffGuestUrl } from "@/lib/qr.ts";
 import { findByToken, passport } from "@/lib/queries.ts";
 import { isValidToken, PID_COOKIE } from "@/lib/token.ts";
 
-import { BrandMark } from "../../ui.tsx";
-import { claimCodeAction } from "./actions.ts";
+import { PawLogo } from "../../ui.tsx";
 import { PassportBootstrap } from "./bootstrap.tsx";
-import { StampBoard } from "./stamp-board.tsx";
-import { Voucher } from "./voucher.tsx";
-import { CollectHelp } from "./collect-help.tsx";
-import { SignOut } from "./sign-out.tsx";
+import { Card } from "./card.tsx";
+import { HowItWorks } from "./how-it-works.tsx";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The stamp card: the guest's home screen, so it has no back link.
- * Only opens in a browser signed in as this guest: a copied link asks for
- * Google sign-in instead.
+ * The guest's home screen: the paw and the rewards. Only opens in a browser
+ * signed in as this guest: a copied link asks for Google sign-in instead.
+ *
+ *   ?welcome=1    just signed in: explain how it works first
+ *   ?new=<booth>  a tap just stamped this booth: celebrate it
+ *   ?again=<booth> a tap on a booth they already had
  */
 export default async function PassportPage({
   params,
@@ -31,135 +31,62 @@ export default async function PassportPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { token } = await params;
-  const { e: problem } = await searchParams;
+  const sp = await searchParams;
 
   const attendee = isValidToken(token) ? await findByToken(token) : null;
   if (!attendee) {
     const s = t("en");
     return (
-      <div className="progress-page">
-        <div className="progress-head">
-          <BrandMark href="/" />
-          <h1 className="display-md">{s.notFound}</h1>
-          <div className="accent-rule centered-rule small-rule" />
-        </div>
-        <p className="muted">{s.notFoundBody}</p>
+      <main className="screen message">
+        <PawLogo className="message-paw" line={7} />
+        <h1>{s.notFound}</h1>
+        <p className="lede">{s.notFoundBody}</p>
         <a className="btn" href="/register">
           {s.signIn}
         </a>
-      </div>
+      </main>
+    );
+  }
+  if ((await cookies()).get(PID_COOKIE)?.value !== token) redirect(`/register?lang=${attendee.lang}`);
+
+  const p = await passport(attendee);
+  if (sp.welcome && p.done === 0) {
+    return (
+      <>
+        <PassportBootstrap />
+        <HowItWorks lang={attendee.lang} href={`/p/${token}`} />
+      </>
     );
   }
 
-  if ((await cookies()).get(PID_COOKIE)?.value !== token) redirect(`/register?lang=${attendee.lang}`);
-
-  const s = t(attendee.lang);
-  const p = await passport(attendee);
-  const counted = p.booths.filter((b) => b.counts);
-
-  const stamps = counted.map((b) => ({ id: b.id, name: b.name, location: b.location, stamped: b.stamped }));
-
-  const qr = await qrSvg(staffGuestUrl(await appOrigin(), attendee.redeemCode));
+  const booths = p.booths.filter((b) => b.counts);
+  const tapped = (id?: string) => booths.find((b) => b.stamped && b.id === Number(id))?.id ?? null;
 
   return (
-    <div className="progress-page">
+    <>
       <PassportBootstrap />
-
-      <header className="progress-head">
-        <BrandMark />
-        <h1 className="display-md">{p.complete ? s.challengeComplete : s.yourProgress}</h1>
-        <div className="accent-rule centered-rule" />
-      </header>
-
-      <StampBoard stamps={stamps} done={p.done} total={p.total} lang={attendee.lang} />
-      {p.complete ? null : (
-        <CollectHelp
-          phone={phoneFrom((await headers()).get("user-agent") ?? "")}
-          qr={qr}
-          cardCode={attendee.redeemCode}
-          done={p.done}
-          lang={attendee.lang}
-        />
-      )}
-
-      <section className="closing">
-        <h2 className="closing-title">{s.prizes}</h2>
-        <div className="accent-rule centered-rule small-rule" />
-        {problem ? <p className="error">{problemText(problem)}</p> : null}
-        <div className="tiers">
-          {p.tiers.map((tier) => {
-            const eligible = p.done >= tier.threshold;
-            const soldOut = tier.stock === 0 || !tier.isActive;
-            return (
-              <div className="tier" key={tier.id}>
-                <div>
-                  <strong>{tier.name}</strong>
-                  <span className="small muted">{s.tierAt(tier.threshold)}</span>
-                  {tier.claimed && tier.code ? (
-                    <div style={{ marginTop: 6 }}>
-                      <span className="small muted">{s.yourCode}</span>
-                      <div className="code">{tier.code}</div>
-                    </div>
-                  ) : null}
-                </div>
-                {tier.claimed ? (
-                  <span className="pill done">{s.tierClaimed}</span>
-                ) : !eligible ? (
-                  <span className="pill" aria-label="locked">
-                    🔒
-                  </span>
-                ) : soldOut ? (
-                  <span className="pill out">{s.tierSoldOut}</span>
-                ) : tier.kind === "promo_code" ? (
-                  <form action={claimCodeAction}>
-                    <input type="hidden" name="token" value={attendee.token} />
-                    <input type="hidden" name="tier" value={tier.id} />
-                    <button className="btn small" type="submit">
-                      {s.revealCode}
-                    </button>
-                  </form>
-                ) : tier.kind === "prompt_bank" ? (
-                  <a className="btn small" href={`/p/${attendee.token}/prompts`}>
-                    {s.openPrompts}
-                  </a>
-                ) : (
-                  <Voucher token={attendee.token} tier={tier} done={p.done} total={p.total} lang={attendee.lang} />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="closing" aria-label={s.qrTitle}>
-        <h2 className="closing-title">{s.qrTitle}</h2>
-        <p className="closing-sub">{s.qrStation}</p>
-        {/* SVG generated server-side by the qrcode library from our own URL. */}
-        <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
-        <p className="redeem-code" aria-label={s.cardCode}>
-          {attendee.redeemCode}
-        </p>
-        <p className="small muted">{s.cardCode}</p>
-      </section>
-
-      <footer className="progress-foot">
-        {s.footSignIn}
-        <SignOut label={s.signOut} />
-      </footer>
-
-    </div>
+      <Card
+        token={token}
+        lang={attendee.lang}
+        code={attendee.redeemCode}
+        qr={await qrSvg(staffGuestUrl(await appOrigin(), attendee.redeemCode))}
+        phone={phoneFrom((await headers()).get("user-agent") ?? "")}
+        booths={booths.map(({ id, name, location, stamped }) => ({ id, name, location, stamped }))}
+        prizes={p.tiers
+          .filter((x) => x.kind !== "promo_code")
+          .map((x) => ({
+            id: x.id,
+            name: x.name,
+            need: x.threshold,
+            note: x.note,
+            isPage: x.kind === "prompt_bank",
+            claimed: x.claimed,
+            soldOut: x.stock === 0 || !x.isActive,
+          }))}
+        claimedCount={p.tiers.filter((x) => x.claimed).length}
+        fresh={tapped(sp.new)}
+        again={tapped(sp.again)}
+      />
+    </>
   );
-}
-
-function problemText(code: string): string {
-  switch (code) {
-    case "no_codes":
-      return "All codes have been given out. Please ask the prize booth.";
-    case "out_of_stock":
-      return "This prize has run out.";
-    case "not_eligible":
-      return "You need more stamps for this prize.";
-    default:
-      return "Something went wrong. Please try again.";
-  }
 }

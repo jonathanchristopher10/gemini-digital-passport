@@ -4,8 +4,7 @@
  *
  *   1. one stamp x 50 at once            -> 1 visit
  *   2. one prize x 20 at once            -> 1 redemption, stock down by 1
- *   3. one Claim x 20, then 300 guests   -> 1 barcode each, all different
- *   4. 300 guests race for 200 gifts     -> exactly 200 given, stock ends at 0
+ *   3. 300 guests race for 200 gifts     -> exactly 200 given, stock ends at 0
  *
  * Creates guests named "race-test-*" and removes them (and gives back stock) at the end. Needs seeded booths, tags and tiers.
  */
@@ -48,7 +47,6 @@ async function cleanup() {
     from (select tier_id, count(*)::int as n from redemptions
           where attendee_id = any(${ids}::bigint[]) group by tier_id) r
     where r.tier_id = t.id and t.stock is not null`;
-  await sql`delete from vouchers where attendee_id = any(${ids}::bigint[])`;
   await sql`delete from redemptions where attendee_id = any(${ids}::bigint[])`;
   await sql`update promo_codes set attendee_id = null, assigned_at = null where attendee_id = any(${ids}::bigint[])`;
   await sql`delete from visits where attendee_id = any(${ids}::bigint[])`;
@@ -87,7 +85,7 @@ try {
     `${ok} ok, ${redRows} redemption row(s), stock ${stockBefore} -> ${stockAfter}`,
   );
 
-  // For 3 and 4: 300 complete guests, and a gift with 200 in stock.
+  // 3. 300 complete guests, and a gift with 200 in stock.
   const [{ id: limited }] = await sql`
     insert into reward_tiers (threshold, name, kind, stock) values (${LIMITED}, 'race-test gift', 'physical', 200)
     returning id`;
@@ -96,14 +94,7 @@ try {
   await sql`
     insert into visits (attendee_id, booth_id, source)
     select a, b.id, 'manual' from unnest(${ids}::bigint[]) a cross join booths b where b.counts`;
-  // 3. Claim pressed 20 times at once, then one barcode for each of the 300.
-  const same = await Promise.all(Array.from({ length: 20 }, () => sql`select app.voucher(${ids[0]}, ${limited}) as r`));
-  const all = await Promise.all(ids.map((id) => sql`select app.voucher(${id}, ${limited}) as r`));
-  const one = new Set(same.map((r) => r[0].r.code)).size;
-  const many = new Set(all.map((r) => r[0].r.code)).size;
-  check("barcodes", one === 1 && many === 300, `${one} for one guest x20, ${many} different for 300 guests`);
-
-  // 4. All 300 redeem it at once.
+  // All 300 redeem it at once.
   const claims = await Promise.all(guests.map((x) => sql`select app.redeem(${x.id}, ${limited}, 'race') as r`));
   const got = claims.filter((r) => r[0].r.status === "ok").length;
   const none = claims.filter((r) => r[0].r.status === "out_of_stock").length;

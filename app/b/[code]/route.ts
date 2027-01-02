@@ -1,8 +1,8 @@
 /**
- * THE STAMP PAGE: where every NFC tap lands. Plain HTML, one database call.
+ * THE STAMP PAGE: where every NFC tap lands. One database call.
  *
  * Outcomes:
- *   created / duplicate        -> progress screen
+ *   created / duplicate        -> the card, which celebrates the new stamp
  *   tag or booth unavailable   -> clear message
  *   no cookie                  -> tiny page that restores from localStorage
  *   no cookie, no localStorage -> /register (sign in with Google)
@@ -10,9 +10,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { escapeHtml, htmlResponse, renderBadge, renderPage } from "@/lib/html.ts";
+import { htmlResponse, renderPage } from "@/lib/html.ts";
 import { tokenFromCookie } from "@/lib/identity.ts";
 import { t, type Lang } from "@/lib/i18n.ts";
+import { appOrigin } from "@/lib/origin.ts";
 import { stamp, type StampResult } from "@/lib/queries.ts";
 import { isValidTagCode } from "@/lib/tags.ts";
 
@@ -36,10 +37,13 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
     case "unknown_tag":
       return htmlResponse(unknownTagPage(), 404);
     case "created":
-    case "duplicate":
-      return htmlResponse(progressPage(result, token));
+    case "duplicate": {
+      // The stamp is saved by now. The card shows it landing on the paw.
+      const moment = result.status === "created" ? "new" : "again";
+      return NextResponse.redirect(`${await appOrigin()}/p/${token}?${moment}=${result.booth?.id}`, 303);
+    }
     default:
-      return htmlResponse(unavailablePage(result));
+      return htmlResponse(unavailablePage(result, token));
   }
 }
 
@@ -55,70 +59,24 @@ function noSessionResponse(req: NextRequest, code: string): Response {
 
 // --- pages -----------------------------------------------------------------
 
-function progressPage(r: StampResult, token: string): string {
+function unavailablePage(r: StampResult, token: string): string {
   const lang: Lang = r.attendee?.lang ?? "en";
   const s = t(lang);
-  const id = lang === "id";
-  const created = r.status === "created";
-  const p = r.progress ?? { done: 0, total: 0, remaining: [] };
-  const complete = p.total > 0 && p.done >= p.total;
-  const boothName = r.booth?.name ?? "";
-
-  const title = created
-    ? id ? "Stempel didapat!" : "Stamp collected!"
-    : id ? "Sudah punya stempel ini" : "Already collected";
-  const note = created
-    ? id ? "Stempel ini sudah masuk ke kartumu." : "It's on your stamp card."
-    : id ? "Tidak ada yang salah: booth ini sudah tercatat." : "Nothing went wrong: this booth was counted earlier.";
-
   return renderPage({
     lang,
-    title: `${title} · ${boothName}`,
-    tone: created ? "ok" : "warn",
-    body: `
-<h1>${title}</h1>
-<div class="rule"></div>
-${renderBadge()}
-<div><p class="station">${escapeHtml(boothName)}</p></div>
-<div>
-  <p class="tally">${p.done}<span>/</span>${p.total}</p>
-  <p class="tally-label">${escapeHtml(s.stampsCollected(p.done))}</p>
-</div>
-<p class="sub">${complete ? escapeHtml(s.challengeComplete) + ". " : ""}${note}</p>
-<a class="btn" href="/p/${encodeURIComponent(token)}">${escapeHtml(s.openCard)}</a>`,
-    footer:
-      !complete && p.remaining.length
-        ? `${id ? "Belum" : "Still to go"}: ${p.remaining.map(escapeHtml).join(" · ")}`
-        : undefined,
-  });
-}
-
-function unavailablePage(r: StampResult): string {
-  const messages: Record<string, string> = {
-    tag_disabled: "This tag has been switched off. Please ask the booth crew.",
-    booth_inactive: "This booth isn't giving stamps right now.",
-    not_open: "This booth hasn't opened yet.",
-    closed: "This booth has closed.",
-  };
-  return renderPage({
-    title: "Booth unavailable",
-    tone: "warn",
-    body: `<h1>${escapeHtml(r.booth?.name ?? "Booth unavailable")}</h1>
-<div class="rule"></div>
-<div class="icon">⏳</div>
-<p class="sub">${escapeHtml(messages[r.status] ?? "This booth isn't available.")}</p>
-<p class="sub">Try another booth. The order is up to you.</p>`,
+    title: s.boothClosed,
+    text: s.boothClosedBody,
+    button: { href: `/p/${token}`, label: s.openPassport },
   });
 }
 
 function unknownTagPage(): string {
+  const s = t("en");
   return renderPage({
-    title: "Tag not recognised",
-    tone: "stop",
-    body: `<h1>Tag not recognised</h1>
-<div class="rule"></div>
-<div class="icon">❓</div>
-<p class="sub">This tag isn't part of the event, or it was replaced. Please ask the booth crew.</p>`,
+    lang: "en",
+    title: s.tagUnknown,
+    text: s.tagUnknownBody,
+    button: { href: "/", label: s.openPassport },
   });
 }
 
@@ -130,12 +88,9 @@ function restorePage(code: string): string {
   const back = `/b/${code}?r=1`;
   const signIn = `/register?next=${encodeURIComponent(`/b/${code}`)}`;
   return renderPage({
+    lang: "en",
     title: "One moment",
-    tone: "neutral",
-    body: `<h1>One moment…</h1>
-<div class="rule"></div>
-<p class="sub">Finding your stamp card.</p>
-<noscript><p class="sub"><a class="link" href="${signIn}">Sign in</a></p></noscript>`,
+    text: "Finding your Digital Passport.",
     head: `<script>
 (function(){
   try{

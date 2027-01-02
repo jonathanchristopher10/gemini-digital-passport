@@ -3,40 +3,45 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { booths, logEvent } from "@/lib/queries.ts";
-import { roleForPasscode, signStaffToken, staffCookie } from "@/lib/staff.ts";
+import { booths, logEvent, tiers } from "@/lib/queries.ts";
+import { roleForPasscode, signStaffToken, STAFF_COOKIE, staffCookie } from "@/lib/staff.ts";
+
+import { staffLabel } from "../session.ts";
 
 export interface LoginState {
   error?: string;
 }
 
+/** `job` is "booth:<id>", "prize:<id>" or "admin". The password must be that role's. */
 export async function staffLoginAction(_prev: LoginState, form: FormData): Promise<LoginState> {
-  const passcode = String(form.get("passcode") ?? "");
-  const name = String(form.get("name") ?? "").trim();
-  const boothRaw = Number(form.get("booth") ?? 0);
+  const [role, rawId] = String(form.get("job") ?? "").split(":");
+  const name = String(form.get("name") ?? "").trim().slice(0, 40);
   const next = String(form.get("next") ?? "");
 
-  if (name.length < 2) return { error: "Enter your name, so the log shows who did what." };
-  const role = roleForPasscode(passcode);
-  if (!role) {
-    await logEvent("staff-login-failed", { name: name.slice(0, 40) });
-    return { error: "Wrong passcode." };
+  if (role !== "booth" && role !== "prize" && role !== "admin") return { error: "Choose your booth or role." };
+  if (name.length < 2) return { error: "Enter your name." };
+  if (roleForPasscode(String(form.get("passcode") ?? "")) !== role) {
+    await logEvent("staff-login-failed", { by: name });
+    return { error: "Wrong password for this booth or role." };
   }
 
-  let boothId: number | null = null;
-  if (role === "booth") {
-    const station = (await booths()).find((b) => b.id === boothRaw);
-    if (!station) return { error: "Station crew: pick the station you are working at." };
-    boothId = station.id;
-  }
+  const id = Number(rawId);
+  const unit =
+    role === "booth"
+      ? (await booths()).find((b) => b.id === id && b.counts)
+      : role === "prize"
+        ? (await tiers()).find((x) => x.id === id && x.kind === "physical")
+        : undefined;
+  if (role !== "admin" && !unit) return { error: "Choose your booth or role." };
 
-  (await cookies()).set(staffCookie(await signStaffToken({ role, name, boothId })));
+  const session = { role, name, boothId: role === "booth" ? id : null, tierId: role === "prize" ? id : null } as const;
+  (await cookies()).set(staffCookie(await signStaffToken(session)));
+  await logEvent("staff-login", { by: staffLabel(session, unit?.name) });
   // Only same-site staff paths, so the login can't be used as an open redirect.
-  const safeNext = next.startsWith("/staff/") && !next.startsWith("//") ? next : "/staff";
-  redirect(safeNext);
+  redirect(next.startsWith("/staff/") ? next : role === "admin" ? "/staff/dashboard" : "/staff");
 }
 
 export async function signOutAction(): Promise<void> {
-  (await cookies()).delete("staff");
+  (await cookies()).delete(STAFF_COOKIE);
   redirect("/staff/login");
 }

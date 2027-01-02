@@ -14,7 +14,7 @@ export function SignOut({ label }: { label: string }) {
         }
       }}
     >
-      <button type="submit" className="link-button">
+      <button type="submit" className="text-btn quiet">
         {label}
       </button>
     </form>

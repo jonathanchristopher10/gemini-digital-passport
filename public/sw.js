@@ -64,11 +64,11 @@ function savedPage(count) {
     "<title>Saved offline</title><style>" +
     "*{box-sizing:border-box;margin:0;padding:0}" +
     "body{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px;" +
-    "background:#fef7e0;color:#1f1f1f;font:16px/1.5 system-ui,-apple-system,sans-serif}" +
+    "background:#fff;color:#1f1f1f;font:16px/1.5 system-ui,-apple-system,sans-serif}" +
     "main{max-width:400px;display:flex;flex-direction:column;gap:14px}" +
     "h1{font-size:1.9rem;line-height:1.15}" +
-    "a{display:block;padding:15px;border-radius:99px;background:#1f1f1f;color:#fff;" +
-    "font-weight:600;text-decoration:none}" +
+    "a{display:block;padding:15px;border-radius:26px;background:#1f1f1f;color:#fff;" +
+    "font-weight:700;text-decoration:none}" +
     "</style></head><body><main>" +
     '<div style="font-size:52px">📶</div>' +
     "<h1>Saved: no signal here</h1>" +

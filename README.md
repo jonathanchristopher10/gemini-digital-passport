@@ -1,33 +1,31 @@
-# Digital Passport (HYROX version for now)
+# Digital Passport
 
-Guests collect a stamp at each station by tapping their phone on an NFC tag.
-They sign in with Google; there's no app to install. There are 4 stamps; tapping one
-shows where its booth is (a placeholder until we have the map). Prizes unlock
-at 1 stamp (prompt bank), 2 (free FnB) and 4 (merchandise). Gifts are claimed
-with a barcode that is unique per guest and prize; crew scan it on `/staff`. It must handle **20,000 to
-30,000 guests**.
+Guests fill a paw with 4 stamps by tapping their phone on an usher's NFC card
+at each booth. They sign in with Google; there's no app to install. Tapping a
+zone of the paw shows where its booth is (a sample map for now). Rewards unlock
+at 1 stamp (prompt collection), 2 (free FnB) and 4 (merchandise). It must handle
+**20,000 to 30,000 guests**.
 
-The look mirrors the earlier PUMA HYROX prototype, without the PUMA logo. It
-started as a Google Gemini pitch: the plan below and
-[GEMINI-PROMPT-GROWTH.md](GEMINI-PROMPT-GROWTH.md) still describe that
-version. Swapping the content back is a seed change (`supabase/seed.sql`) plus
-the text in `lib/i18n.ts`.
+Every guest has **one QR code**, tied to their Google account. Crew scan it on
+`/staff`; the job the crew member signed in for decides what it does (add a
+booth's stamp, or hand over one prize).
 
-Status: built for the NTAG 215 test, runs locally, checked in the browser.
-The Supabase test project is set up. Not deployed yet.
+The look comes from the client's Claude Design file: colours and sizes are in
+`app/globals.css`, booth colours in `lib/booth-colors.ts`, wording (English and
+Indonesian) in `lib/i18n.ts`. Booth names, locations and prizes are data:
+`supabase/seed.sql`.
+
+Still placeholders: the Gemini lockup on the sign-in page, the venue map, the
+prompts, and the prize stock.
 
 ## Who uses what
 
 | Who | Where | What they can do |
 | --- | --- | --- |
-| Guest | `/` → `/register` → `/p/<token>` | Collect stamps, find booths, see prizes, show their QR |
-| Station crew | `/staff` (`BOOTH_PASSCODE` + their station) | Look up any guest; add **their own station's** stamp when a tag or phone fails (scan the guest's QR) |
-| Prize crew | `/staff` (`PRIZE_PASSCODE`) | Look up any guest; mark prizes as given (once per prize) |
-| Admin | `/staff` (`ADMIN_PASSCODE`) | Everything above for any station, plus `/staff/dashboard` |
-
-Every staff page has the same top bar (Find guest, Dashboard for admins, Sign
-out) and a back link. The guest's QR opens `/staff/g/<card code>`: a crew
-phone camera goes straight to that guest (after sign-in).
+| Guest | `/` → `/p/<token>` | Collect stamps, find booths, see and claim rewards, show their QR |
+| Booth crew | `/staff` (`BOOTH_PASSCODE` + their booth) | Scan a guest's QR to add **their own booth's** stamp, when a phone has no NFC |
+| Prize crew | `/staff` (`PRIZE_PASSCODE` + their prize) | Scan a guest's QR, then confirm **their own prize** (once per guest) |
+| Admin | `/staff/dashboard` (`ADMIN_PASSCODE`) | Live numbers, booth and prize switches, stock, and any stamp or prize for any guest |
 
 ## Run it locally
 

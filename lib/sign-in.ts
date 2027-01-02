@@ -1,6 +1,7 @@
 /**
  * Finishing a sign-in, shared by Google and test mode: open the card this
- * account has, or make a new one, then go to the tap the guest came from.
+ * account has, or make a new one, then go to the tap the guest came from, or to
+ * the card (which explains how it works to anyone without a stamp yet).
  */
 
 import { NextResponse } from "next/server";
@@ -28,7 +29,7 @@ export function shortCookie(name: string, value: string, maxAge: number, path = 
 
 export async function finishSignIn(origin: string, sub: string, next: string | null, lang: Lang): Promise<NextResponse> {
   const attendee = (await findByGoogleSub(sub)) ?? (await createAttendee({ googleSub: sub, lang }));
-  const res = NextResponse.redirect(`${origin}${next ?? `/p/${attendee.token}`}`, 303);
+  const res = NextResponse.redirect(`${origin}${next ?? `/p/${attendee.token}?welcome=1`}`, 303);
   // Through res.cookies: setting another cookie later drops raw headers.
   res.cookies.set(sessionCookie(attendee.token));
   return res;

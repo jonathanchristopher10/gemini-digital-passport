@@ -9,7 +9,7 @@ where r.tier_id = t.id and t.stock is not null;
 
 update promo_codes set attendee_id = null, assigned_at = null where attendee_id is not null;
 
-truncate vouchers, redemptions, prompt_events, login_links, visits, events_log, rate_events;
+truncate redemptions, prompt_events, login_links, visits, events_log, rate_events;
 
 -- delete, not truncate: promo_codes still references attendees (all nulls now).
 delete from attendees;

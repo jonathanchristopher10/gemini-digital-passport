@@ -36,7 +36,7 @@ Google version is deployed. The older version keeps working after it.
    ```bash
    npm run db:reset
    ```
-4. **Load the test content.** Names the booths Booth 1 to 4 (tag codes stay
+4. **Load the test content.** Names the 4 booths (tag codes stay
    the same), switches the 5th off, and swaps in the test prizes:
    ```bash
    npm run db:seed
@@ -81,9 +81,9 @@ the account that will own it for good.
    | `GOOGLE_CLIENT_ID` | from step 3 |
    | `GOOGLE_CLIENT_SECRET` | from step 3 |
    | `SESSION_SECRET` | a new random value (command below) |
-   | `BOOTH_PASSCODE` | passcode for station crew (add a stamp for their station when a tag fails) |
-   | `PRIZE_PASSCODE` | a different passcode for prize crew (mark prizes as given) |
-   | `ADMIN_PASSCODE` | a third, longer passcode for admins (everything, plus the dashboard) |
+   | `BOOTH_PASSCODE` | password for booth crew (add their booth's stamp when a phone can't tap) |
+   | `PRIZE_PASSCODE` | a different password for prize crew (hand over their prize) |
+   | `ADMIN_PASSCODE` | a third, longer password for admins (everything, plus the dashboard) |
    | `EVENT_TZ` | `Asia/Jakarta` (times on staff screens) |
    | `APP_ORIGIN` | `https://gemini-digital-passport.vercel.app` (fix below if Vercel gives a different address) |
    | `DEFAULT_COUNTRY_CODE` | `62` |
@@ -104,7 +104,7 @@ string is all the app uses.
 ## 5. Smoke test on a phone
 
 1. Open the Vercel address on your phone and sign in with Google.
-2. Open `/staff/login` and sign in with the staff passcode.
+2. Open `/staff/login` and log in as Admin.
 3. Open the site in another browser and sign in with the same Google account:
    the same card must open.
 4. Open the link from an Instagram message: it must ask you to use Safari or

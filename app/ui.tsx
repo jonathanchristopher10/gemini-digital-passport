@@ -1,48 +1,41 @@
-import type { ReactNode } from "react";
+import { BOOTH_COLORS } from "@/lib/booth-colors.ts";
 
-/** The back link: same place and look on every guest and staff page. */
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+/** The big pad of the paw, in the 342 x 336 drawing. */
+export const PAD =
+  "M171 140C205 140 232 160 250 190C266 216 294 242 294 282C294 312 272 328 244 326C216 324 196 315 171 315C146 315 126 324 98 326C70 328 48 312 48 282C48 242 76 216 92 190C110 160 137 140 171 140Z";
+
+/** Where each toe's centre is, in the same drawing. */
+export const TOES = [
+  { x: 44, y: 120 },
+  { x: 122, y: 48 },
+  { x: 220, y: 48 },
+  { x: 298, y: 120 },
+] as const;
+
+/** The paw with all four toes coloured in. */
+export function PawLogo({ className, line = 2.5 }: { className?: string; line?: number }) {
   return (
-    <a className="back-link" href={href}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M19 12H6M11 6l-6 6 6 6" />
-      </svg>
-      {children}
-    </a>
-  );
-}
-
-/** Text wordmark, used where the prototype had a logo image. */
-export function BrandMark({ href }: { href?: string }) {
-  const inner = (
-    <>
-      HYRO<span>X</span>
-    </>
-  );
-  return href ? (
-    <a className="brand-mark" href={href} aria-label="HYROX">
-      {inner}
-    </a>
-  ) : (
-    <span className="brand-mark" aria-label="HYROX">
-      {inner}
-    </span>
-  );
-}
-
-export function ArrowIcon() {
-  return (
-    <svg className="btn-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12h13M13 6l6 6-6 6" />
+    <svg className={className} viewBox="0 0 342 336" aria-hidden="true">
+      {TOES.map((toe, i) => (
+        <circle key={i} cx={toe.x} cy={toe.y} r="44" fill={BOOTH_COLORS[i].bg} />
+      ))}
+      <path d={PAD} fill="#F1F3F4" stroke="#1F1F1F" strokeWidth={line} />
     </svg>
   );
 }
 
-export function LockIcon() {
+export function Check({ size = 14, width = 2.4 }: { size?: number; width?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <rect x="4" y="10" width="16" height="10" rx="2" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 7.5l3 3l6-7" />
+    </svg>
+  );
+}
+
+export function Cross({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M3 3l8 8M11 3l-8 8" />
     </svg>
   );
 }

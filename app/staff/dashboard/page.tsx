@@ -1,188 +1,187 @@
-import { dashboard } from "@/lib/queries.ts";
+import { BOOTH_COLORS } from "@/lib/booth-colors.ts";
+import { dashboard, type Dashboard } from "@/lib/queries.ts";
 import { clock } from "@/lib/time.ts";
 
+import { AutoRefresh } from "../auto-refresh.tsx";
+import { CrewBar } from "../parts.tsx";
 import { requireStaff } from "../session.ts";
-import { StaffBar } from "../staff-bar.tsx";
-import { boothFlagAction, tierActiveAction } from "./actions.ts";
+import { boothActiveAction, tierActiveAction } from "./actions.ts";
+import { Stock } from "./stock.tsx";
 
 export const dynamic = "force-dynamic";
 
-/** Live numbers for admins. Refreshes every 20 seconds. */
+/** Live numbers and switches for admins. */
 export default async function DashboardPage() {
   const session = await requireStaff(["admin"]);
   const d = await dashboard();
-  const complete = d.histogram.filter((h) => h.stamps >= d.byBooth.filter((b) => b.counts).length).reduce((n, h) => n + h.guests, 0);
+  const boothRows = d.byBooth.filter((b) => b.counts);
+  const gifts = d.tiers.filter((x) => x.kind === "physical");
 
   return (
-    <main className="page wide">
-      <meta httpEquiv="refresh" content="20" />
-      <StaffBar session={session} current="dashboard" />
-      <h1 style={{ fontSize: "2rem" }}>Dashboard</h1>
+    <div className="dash-bg">
+      <main className="dash">
+        <AutoRefresh seconds={15} />
+        <header>
+          <CrewBar label={`${session.name}, Admin`} />
+          <div className="dash-title">
+            <h1>Dashboard</h1>
+            <a className="btn" href="/staff/find">
+              Find a guest
+            </a>
+          </div>
+        </header>
 
-      <div className="grid">
-        <Stat label="Guests registered" value={d.attendees} />
-        <Stat label="Stamps given" value={d.stamps} />
-        <Stat label="Cards complete" value={complete} />
-        <Stat label="Prizes given" value={d.tiers.reduce((n, t) => n + t.claimed, 0)} />
-        <Stat label="Coach's card tips viewed" value={d.prompt.views} />
-        <Stat label="Guests who opened a card" value={d.prompt.guestsWhoViewed} />
-      </div>
+        <div className="kpis">
+          <Kpi label="Passport sign-ups" value={d.attendees} />
+          <Kpi label="Stamps given" value={boothRows.reduce((n, b) => n + b.stamps, 0)} />
+          <Kpi label="Prizes redeemed" value={gifts.reduce((n, x) => n + x.claimed, 0)} />
+        </div>
 
-      <section className="card">
-        <h2>Stations</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Station</th>
-              <th>Stamps</th>
-              <th>Giving stamps</th>
-              <th>Counts toward card</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.byBooth.map((b) => (
-              <tr key={b.id}>
-                <td>{b.name}</td>
-                <td>{b.stamps}</td>
-                <td>
-                  <Toggle action={boothFlagAction} id={b.id} flag="active" on={b.isActive} onText="On" offText="Off" />
-                </td>
-                <td>
-                  <Toggle action={boothFlagAction} id={b.id} flag="counts" on={b.counts} onText="Yes" offText="Dropped" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="small muted">
-          Off: the station stops giving stamps. Dropped: it no longer counts for anyone, so nobody is stuck one
-          stamp short.
-        </p>
-      </section>
-
-      <div className="grid">
-        <section className="card">
-          <h2>Prizes</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Tier</th>
-                <th>Claimed</th>
-                <th>Left</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.tiers.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    {t.name} <span className="muted">({t.threshold})</span>
-                  </td>
-                  <td>{t.claimed}</td>
-                  <td>{t.kind === "promo_code" ? `${t.codesLeft} codes` : t.stock ?? "∞"}</td>
-                  <td>
-                    <form action={tierActiveAction}>
-                      <input type="hidden" name="tier" value={t.id} />
-                      <input type="hidden" name="value" value={String(!t.isActive)} />
-                      <button className={`btn small ${t.isActive ? "danger" : "secondary"}`} type="submit">
-                        {t.isActive ? "Close" : "Open"}
-                      </button>
-                    </form>
-                  </td>
+        <div className="panels">
+          <section>
+            <h2>Booths</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Booth</th>
+                  <th scope="col">Stamped</th>
+                  <th scope="col">Stamps</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {boothRows.map((b, i) => (
+                  <tr key={b.id}>
+                    <th scope="row">
+                      <i style={{ background: BOOTH_COLORS[i % BOOTH_COLORS.length].bg }} />
+                      {b.name}
+                    </th>
+                    <td>{b.stamps}</td>
+                    <td>
+                      <Switch action={boothActiveAction} id={b.id} on={b.isActive} label={`${b.name} stamps`} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
 
-        <section className="card">
-          <h2>Guests by stamp count</h2>
-          <table>
-            <tbody>
-              {d.histogram.map((h) => (
-                <tr key={h.stamps}>
-                  <td>{h.stamps} stamps</td>
-                  <td>{h.guests} guests</td>
+          <section>
+            <h2>Prizes</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Prize</th>
+                  <th scope="col">Redeemed</th>
+                  <th scope="col">Left</th>
+                  <th scope="col">Redeeming</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
+              </thead>
+              <tbody>
+                {gifts.map((x) => (
+                  <tr key={x.id}>
+                    <th scope="row">
+                      <div>
+                        {x.name}
+                        <small>{x.threshold} stamps</small>
+                      </div>
+                    </th>
+                    <td>{x.claimed}</td>
+                    <td>{x.stock === null ? "No limit" : <Stock id={x.id} name={x.name} left={x.stock} />}</td>
+                    <td>
+                      <Switch action={tierActiveAction} id={x.id} on={x.isActive} label={`${x.name} redeeming`} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
 
-      <section className="card">
-        <h2>Most-read tips</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Tip</th>
-              <th>Station</th>
-              <th>Views</th>
-              <th>Copies</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.topPrompts.map((p, i) => (
-              <tr key={i}>
-                <td>{p.title}</td>
-                <td>{p.booth}</td>
-                <td>{p.views}</td>
-                <td>{p.copies}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="card">
-        <h2>Recent events</h2>
-        <table>
-          <tbody>
+        <section>
+          <h2>Last activity</h2>
+          <ul className="activity">
             {d.recent.map((e, i) => (
-              <tr key={i}>
-                <td className="small muted">{clock(e.createdAt)}</td>
-                <td>{e.kind}</td>
-                <td className="small muted">{e.detail ? JSON.stringify(e.detail) : ""}</td>
-              </tr>
+              <li key={i}>
+                <time>{clock(e.createdAt)}</time>
+                <span>{describe(e, d)}</span>
+                <span>{String(e.detail.by ?? e.detail.name ?? "")}</span>
+              </li>
             ))}
-          </tbody>
-        </table>
-      </section>
-    </main>
-  );
-}
+            {d.recent.length ? null : <li>Nothing yet</li>}
+          </ul>
+        </section>
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="card">
-      <span className="small muted">{label}</span>
-      <span className="stat">{value}</span>
+        <section>
+          <h2>Guests by stamps</h2>
+          <table>
+            <tbody>
+              {Array.from({ length: boothRows.length + 1 }, (_, n) => (
+                <tr key={n}>
+                  <th scope="row">{n === 1 ? "1 stamp" : `${n} stamps`}</th>
+                  <td>{d.histogram.find((h) => h.stamps === n)?.guests ?? 0}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </main>
     </div>
   );
 }
 
-function Toggle({
+function describe({ kind, detail, guest }: Dashboard["recent"][number], d: Dashboard): string {
+  const booth = d.byBooth.find((b) => b.id === detail.booth)?.name ?? "Booth";
+  const prize = d.tiers.find((x) => x.id === detail.tier)?.name ?? "Prize";
+  const onOff = detail.value ? "on" : "off";
+  switch (kind) {
+    case "staff-login":
+      return "Logged in";
+    case "staff-login-failed":
+      return "Wrong password";
+    case "manual-stamp":
+      return detail.result === "created" ? `${booth} stamp added to guest ${guest}` : `Guest ${guest} already had ${booth}`;
+    case "redeem":
+      return detail.result === "ok"
+        ? `${prize} redeemed by guest ${guest}`
+        : `${prize} refused for guest ${guest} (${String(detail.result).replaceAll("_", " ")})`;
+    case "booth-flag":
+      return `${booth} stamps turned ${onOff}`;
+    case "tier-flag":
+      return `${prize} redeeming turned ${onOff}`;
+    case "stock":
+      return `${prize} stock set to ${detail.left}`;
+    default:
+      return kind;
+  }
+}
+
+function Kpi({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <strong>{value.toLocaleString("en-US")}</strong>
+    </div>
+  );
+}
+
+function Switch({
   action,
   id,
-  flag,
   on,
-  onText,
-  offText,
+  label,
 }: {
-  action: (f: FormData) => Promise<void>;
+  action: (form: FormData) => Promise<void>;
   id: number;
-  flag: string;
   on: boolean;
-  onText: string;
-  offText: string;
+  label: string;
 }) {
   return (
     <form action={action}>
-      <input type="hidden" name="booth" value={id} />
-      <input type="hidden" name="flag" value={flag} />
+      <input type="hidden" name="id" value={id} />
       <input type="hidden" name="value" value={String(!on)} />
-      <button className={`btn small ${on ? "secondary" : "danger"}`} type="submit">
-        {on ? onText : offText}
+      <button type="submit" role="switch" aria-checked={on} aria-label={label} className="switch">
+        {on ? "On" : "Off"}
+        <i />
       </button>
     </form>
   );

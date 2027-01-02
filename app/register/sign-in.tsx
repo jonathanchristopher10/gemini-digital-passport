@@ -29,34 +29,33 @@ export function SignIn({
 }) {
   const s = t(lang);
   return (
-    <div className="form-card">
+    <div className="stack">
       {inApp ? (
-        <>
+        <div className="panel stack">
           <h2>{s.inAppTitle}</h2>
-          <p>{s.inAppBody}</p>
+          <p className="muted">{s.inAppBody}</p>
           <CopyLink url={url} label={s.copyLink} done={s.copied} />
-        </>
+        </div>
       ) : (
-        <form method="get" action="/auth/google" className="google-form">
+        <form method="get" action="/auth/google" className="stack">
           <input type="hidden" name="lang" value={lang} />
           {next ? <input type="hidden" name="next" value={next} /> : null}
-          <button className="btn-google" type="submit">
+          <button className="btn light btn-google" type="submit">
             <GoogleLogo />
-            {s.continueGoogle}
+            {s.signInGoogle}
           </button>
-          <p className="privacy-note">
-            <span>{s.googleNote}</span>
-          </p>
+          <p className="fine center">{s.googleNote}</p>
         </form>
       )}
       {test ? (
-        <form method="post" action="/auth/test" className="test-mode">
-          <strong>Test mode</strong>
-          <span>Sign in without Google. The same name opens the same card.</span>
+        <form method="post" action="/auth/test" className="panel stack test-mode">
+          <p className="fine">
+            <strong>Test mode:</strong> sign in without Google. The same name opens the same card.
+          </p>
           <input type="hidden" name="lang" value={lang} />
           <input type="hidden" name="next" value={next ?? ""} />
           <input name="who" placeholder="e.g. tester 1" aria-label="Test account name" required />
-          <button className="btn small" type="submit">
+          <button className="btn" type="submit">
             Test sign-in
           </button>
         </form>

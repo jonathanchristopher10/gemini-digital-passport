@@ -5,8 +5,6 @@ import { t } from "@/lib/i18n.ts";
 import { findByToken, passport } from "@/lib/queries.ts";
 import { isValidToken, PID_COOKIE } from "@/lib/token.ts";
 
-import { BackLink } from "../../../ui.tsx";
-
 export const dynamic = "force-dynamic";
 
 /** The first prize. Placeholder cards until the client sends the prompts. */
@@ -17,26 +15,28 @@ export default async function PromptBankPage({ params }: { params: Promise<{ tok
   if (!attendee) redirect("/register");
 
   const p = await passport(attendee);
-  const unlocked = p.tiers.some((x) => x.kind === "prompt_bank" && x.isActive && p.done >= x.threshold);
-  if (!unlocked) redirect(`/p/${token}`);
+  const prize = p.tiers.find((x) => x.kind === "prompt_bank" && x.isActive && p.done >= x.threshold);
+  if (!prize) redirect(`/p/${token}`);
 
   const s = t(attendee.lang);
   return (
-    <div className="progress-page">
-      <div className="top-row">
-        <BackLink href={`/p/${token}`}>{s.back}</BackLink>
+    <main className="screen prompts" lang={attendee.lang}>
+      <div className="bar">
+        <span>{s.appName}</span>
+        <a className="text-btn" href={`/p/${token}`}>
+          {s.back}
+        </a>
       </div>
-      <header className="progress-head">
-        <h1 className="display-md">{s.promptBank}</h1>
-        <div className="accent-rule centered-rule" />
-        <p className="muted">{s.promptBankSoon}</p>
-      </header>
-      {[1, 2, 3].map((n) => (
-        <section key={n} className="prompt-placeholder">
-          <strong>{s.promptN(n)}</strong>
-          <p className="muted">{s.promptPlaceholder}</p>
-        </section>
-      ))}
-    </div>
+      <h1>{prize.name}</h1>
+      <p className="lede">{s.promptsSoon}</p>
+      <ul>
+        {[1, 2, 3].map((n) => (
+          <li key={n}>
+            <strong>{s.promptN(n)}</strong>
+            <span>{s.comingSoon}</span>
+          </li>
+        ))}
+      </ul>
+    </main>
   );
 }

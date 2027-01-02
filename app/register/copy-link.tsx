@@ -9,7 +9,7 @@ export function CopyLink({ url, label, done }: { url: string; label: string; don
       <p className="copy-url">{url}</p>
       <button
         type="button"
-        className="btn-pill"
+        className="btn"
         onClick={() => {
           navigator.clipboard?.writeText(url).then(
             () => setCopied(true),

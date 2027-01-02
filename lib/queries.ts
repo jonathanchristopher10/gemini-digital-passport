@@ -149,7 +149,7 @@ export interface Tier {
   name: string;
   /** physical: handed over by crew. prompt_bank: a page. promo_code: a digital code. */
   kind: "physical" | "promo_code" | "prompt_bank";
-  /** Shown under the barcode, e.g. opening hours. */
+  /** Shown to guests with the prize, e.g. opening hours. */
   note: string | null;
   stock: number | null;
   isActive: boolean;
@@ -246,20 +246,6 @@ export async function redeem(
   return rows[0].r as { status: RedeemStatus; code?: string | null };
 }
 
-/** The guest's barcode number for a gift they have earned, the same one every time. */
-export async function voucherFor(attendeeId: number, tierId: number): Promise<string | null> {
-  const rows = await db()`select app.voucher(${attendeeId}, ${tierId}) as r`;
-  const r = rows[0].r as { status: string; code?: string };
-  return r.status === "ok" && r.code ? r.code : null;
-}
-
-export async function findVoucher(code: string): Promise<{ redeemCode: string; tierId: number } | null> {
-  const rows = await db()`
-    select a.redeem_code, v.tier_id from vouchers v join attendees a on a.id = v.attendee_id
-    where v.code = ${code}`;
-  return rows[0] ? { redeemCode: String(rows[0].redeem_code), tierId: Number(rows[0].tier_id) } : null;
-}
-
 // --- prompt count -----------------------------------------------------------
 
 export async function logPromptEvent(
@@ -320,38 +306,52 @@ export async function guestHistory(attendeeId: number): Promise<GuestHistory> {
   };
 }
 
-export async function setBoothFlags(
-  id: number,
-  flags: { isActive?: boolean; counts?: boolean },
-): Promise<void> {
-  const sql = db();
-  if (flags.isActive !== undefined) {
-    await sql`update booths set is_active = ${flags.isActive} where id = ${id}`;
-  }
-  if (flags.counts !== undefined) {
-    await sql`update booths set counts = ${flags.counts} where id = ${id}`;
-  }
+export async function setBoothActive(id: number, isActive: boolean): Promise<void> {
+  await db()`update booths set is_active = ${isActive} where id = ${id}`;
 }
 
 export async function setTierActive(id: number, isActive: boolean): Promise<void> {
   await db()`update reward_tiers set is_active = ${isActive} where id = ${id}`;
 }
 
+/** Adds to or takes from the stock, so gifts handed over meanwhile still count. */
+export async function adjustStock(id: number, by: number): Promise<number | null> {
+  const rows = await db()`
+    update reward_tiers set stock = greatest(0, stock + ${by}::integer)
+    where id = ${id} and stock is not null returning stock`;
+  return rows[0] ? Number(rows[0].stock) : null;
+}
+
+/** How many guests this booth has stamped, or this prize has gone to. */
+export async function unitCount(unit: { boothId: number } | { tierId: number }): Promise<number> {
+  const rows =
+    "boothId" in unit
+      ? await db()`select count(*)::int as n from visits where booth_id = ${unit.boothId}`
+      : await db()`select count(*)::int as n from redemptions where tier_id = ${unit.tierId}`;
+  return Number(rows[0].n);
+}
+
+/** Just enough to notice that an usher added a stamp or handed over a gift. */
+export async function cardCounts(token: string): Promise<{ stamps: number; claimed: number } | null> {
+  const rows = await db()`
+    select (select count(*)::int from visits v join booths b on b.id = v.booth_id and b.counts
+            where v.attendee_id = a.id) as stamps,
+           (select count(*)::int from redemptions r where r.attendee_id = a.id) as claimed
+    from attendees a where a.token = ${token}`;
+  return rows[0] ? { stamps: Number(rows[0].stamps), claimed: Number(rows[0].claimed) } : null;
+}
+
 export interface Dashboard {
   attendees: number;
-  stamps: number;
   byBooth: { id: number; name: string; stamps: number; isActive: boolean; counts: boolean }[];
   histogram: { stamps: number; guests: number }[];
-  tiers: (Tier & { claimed: number; codesLeft: number | null })[];
-  /** Coach's card engagement (prompts table = card tips). */
-  prompt: { views: number; copies: number; guestsWhoViewed: number };
-  topPrompts: { title: string; booth: string; views: number; copies: number }[];
-  recent: { kind: string; detail: unknown; createdAt: string }[];
+  tiers: (Tier & { claimed: number })[];
+  recent: { kind: string; detail: Record<string, unknown>; guest: string | null; createdAt: string }[];
 }
 
 export async function dashboard(): Promise<Dashboard> {
   const sql = db();
-  const [att, byBooth, hist, tierRows, promptTotals, top, recent] = await Promise.all([
+  const [att, byBooth, hist, tierRows, recent] = await Promise.all([
     sql`select count(*)::int as n from attendees`,
     sql`select b.id, b.name, b.is_active, b.counts, count(v.id)::int as n
         from booths b left join visits v on v.booth_id = b.id
@@ -363,28 +363,17 @@ export async function dashboard(): Promise<Dashboard> {
                    group by v.attendee_id) s on s.attendee_id = a.id
         group by 1 order by 1`,
     sql`select t.*,
-          (select count(*)::int from redemptions r where r.tier_id = t.id) as claimed,
-          case when t.kind = 'promo_code' then
-            (select count(*)::int from promo_codes p
-             where p.tier_id = t.id and p.attendee_id is null) end as codes_left
+          (select count(*)::int from redemptions r where r.tier_id = t.id) as claimed
         from reward_tiers t order by t.threshold`,
-    sql`select
-          count(*) filter (where kind = 'view')::int as views,
-          count(*) filter (where kind = 'copy')::int as copies,
-          count(distinct attendee_id)::int as guests
-        from prompt_events`,
-    sql`select p.title, coalesce(b.name, 'Full card') as booth,
-          count(*) filter (where e.kind = 'view')::int as views,
-          count(*) filter (where e.kind = 'copy')::int as copies
-        from prompt_events e join prompts p on p.id = e.prompt_id
-        left join booths b on b.id = p.booth_id
-        group by p.id, b.name order by views desc, copies desc limit 10`,
-    sql`select kind, detail, created_at from events_log order by id desc limit 30`,
+    sql`select e.kind, e.detail, e.created_at, a.redeem_code
+        from events_log e left join attendees a on a.id = e.attendee_id
+        where e.kind in ('staff-login', 'staff-login-failed', 'manual-stamp', 'redeem',
+                         'booth-flag', 'tier-flag', 'stock')
+        order by e.id desc limit 30`,
   ]);
 
   return {
     attendees: Number(att[0].n),
-    stamps: byBooth.reduce((s, r) => s + Number(r.n), 0),
     byBooth: byBooth.map((r) => ({
       id: Number(r.id),
       name: String(r.name),
@@ -393,25 +382,11 @@ export async function dashboard(): Promise<Dashboard> {
       counts: Boolean(r.counts),
     })),
     histogram: hist.map((r) => ({ stamps: Number(r.stamps), guests: Number(r.guests) })),
-    tiers: tierRows.map((r) => ({
-      ...toTier(r),
-      claimed: Number(r.claimed),
-      codesLeft: r.codes_left == null ? null : Number(r.codes_left),
-    })),
-    prompt: {
-      views: Number(promptTotals[0].views),
-      copies: Number(promptTotals[0].copies),
-      guestsWhoViewed: Number(promptTotals[0].guests),
-    },
-    topPrompts: top.map((r) => ({
-      title: String(r.title),
-      booth: String(r.booth),
-      views: Number(r.views),
-      copies: Number(r.copies),
-    })),
+    tiers: tierRows.map((r) => ({ ...toTier(r), claimed: Number(r.claimed) })),
     recent: recent.map((r) => ({
       kind: String(r.kind),
-      detail: r.detail,
+      detail: (r.detail ?? {}) as Record<string, unknown>,
+      guest: r.redeem_code == null ? null : String(r.redeem_code),
       createdAt: new Date(String(r.created_at)).toISOString(),
     })),
   };

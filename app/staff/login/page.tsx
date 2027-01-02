@@ -1,30 +1,23 @@
-import { booths } from "@/lib/queries.ts";
+import { booths, tiers } from "@/lib/queries.ts";
 
-import { BrandMark } from "../../ui.tsx";
+import { PawLogo } from "../../ui.tsx";
 import { StaffLoginForm } from "./form.tsx";
 
 export const dynamic = "force-dynamic";
 
-export default async function StaffLoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
-  const { next } = await searchParams;
-  const stations = (await booths()).map((b) => ({ id: b.id, name: b.name }));
-
+export default async function StaffLoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const [{ next }, allBooths, allTiers] = await Promise.all([searchParams, booths(), tiers()]);
+  const jobs = [
+    ...allBooths.filter((b) => b.counts).map((b) => ({ value: `booth:${b.id}`, name: b.name })),
+    ...allTiers.filter((x) => x.kind === "physical").map((x) => ({ value: `prize:${x.id}`, name: x.name })),
+    { value: "admin", name: "Admin" },
+  ];
   return (
-    <main className="page center">
-      <BrandMark />
-      <h1>Crew sign in</h1>
-      <p className="muted">
-        One passcode per role: <strong>station crew</strong>, <strong>prize crew</strong> or{" "}
-        <strong>admin</strong>. Ask the event lead for yours.
-      </p>
-      {next?.startsWith("/staff/g/") ? (
-        <p className="notice">Sign in to see the guest you just scanned.</p>
-      ) : null}
-      <StaffLoginForm next={next ?? ""} stations={stations} />
+    <main className="screen crew login">
+      <PawLogo line={7} />
+      <h1>Crew log in</h1>
+      <p className="lede">Digital Passport</p>
+      <StaffLoginForm next={next ?? ""} jobs={jobs} />
     </main>
   );
 }

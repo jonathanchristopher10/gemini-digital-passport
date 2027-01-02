@@ -1,8 +1,6 @@
 /**
- * Plain HTML for the stamp page: no React, no client bundle, inline CSS.
- * It's hit on the worst network in the building, so every kilobyte counts.
- * Layout mirrors the earlier prototype: wordmark, headline, accent rule,
- * a tick in a ringed badge, the tally, one button.
+ * Plain HTML for the few messages a tap can end on: no React, no client
+ * bundle, inline CSS. It's hit on the worst network in the building.
  */
 
 export function escapeHtml(value: string): string {
@@ -14,81 +12,47 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export type Tone = "ok" | "warn" | "stop" | "neutral";
-
-// Mirrors --brand and friends in app/globals.css.
-const ACCENT: Record<Tone, string> = {
-  ok: "#d7ff00",
-  warn: "#fbbf24",
-  stop: "#f87171",
-  neutral: "#9ea1a6",
-};
-
-const DISPLAY = `Anton,"Arial Narrow",Impact,sans-serif`;
-
+// Mirrors app/globals.css.
 const CSS = `
-@font-face{font-family:Anton;src:url(/fonts/anton.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:18px;
-font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-background:#000;color:#fff;padding:30px 22px calc(28px + env(safe-area-inset-bottom));
-text-align:center;-webkit-font-smoothing:antialiased}
-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-gap:20px;width:100%;max-width:440px}
-.mark{font-family:${DISPLAY};font-size:1.5rem;letter-spacing:.08em;line-height:1}
-.mark span{color:#d7ff00}
-h1{font-family:${DISPLAY};font-weight:400;font-size:clamp(1.9rem,8.5vw,2.5rem);line-height:1;
-letter-spacing:.02em;text-transform:uppercase;text-wrap:balance}
-.rule{width:56px;height:6px;background:var(--a)}
-.badge{width:clamp(130px,42vw,168px);aspect-ratio:1;border-radius:50%;border:4px solid var(--a);
-display:grid;place-items:center}
-.badge svg{width:46%;height:46%;fill:var(--a)}
-.icon{font-size:56px;line-height:1}
-.station{font-family:${DISPLAY};font-size:clamp(1.4rem,6.5vw,1.8rem);text-transform:uppercase;letter-spacing:.03em}
-.station-sub{font-size:.82rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;opacity:.72}
-.tally{font-family:${DISPLAY};font-size:clamp(2.4rem,12vw,3.2rem);line-height:1}
-.tally span{color:var(--a)}
-.tally-label{font-size:.74rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;opacity:.7;margin-top:4px}
-.sub{color:#9ea1a6;text-wrap:pretty}
-.btn{display:block;width:100%;max-width:400px;padding:19px 22px;border-radius:999px;border:0;
-background:#d7ff00;color:#000;font-weight:700;font-size:1rem;letter-spacing:.14em;
-text-transform:uppercase;text-decoration:none;cursor:pointer}
-footer{font-size:.78rem;color:#9ea1a6;max-width:440px}
-a.link{color:#d7ff00}
+body{min-height:100dvh;display:flex;flex-direction:column;max-width:448px;margin:0 auto;
+padding:56px 24px calc(32px + env(safe-area-inset-bottom));background:#fff;color:#1f1f1f;
+font:17px/1.4 "Google Sans",Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg{width:92px;height:90px;margin-bottom:24px}
+h1{font-size:36px;line-height:1.1;letter-spacing:-.02em;margin-bottom:8px;text-wrap:balance}
+p{color:#5f6368;text-wrap:pretty}
+.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:26px;margin-top:auto;
+background:#1f1f1f;color:#fff;font-size:16px;font-weight:700;text-decoration:none}
 `;
 
-export interface PageOptions {
-  title: string;
-  tone: Tone;
-  body: string;
-  head?: string;
-  footer?: string;
-  lang?: string;
-}
+const PAW = `<svg viewBox="0 0 342 336" aria-hidden="true"><circle cx="44" cy="120" r="44" fill="#2B6BDD"/><circle cx="122" cy="48" r="44" fill="#FBC02D"/><circle cx="220" cy="48" r="44" fill="#1E8449"/><circle cx="298" cy="120" r="44" fill="#BF4E2B"/><path d="M171 140C205 140 232 160 250 190C266 216 294 242 294 282C294 312 272 328 244 326C216 324 196 315 171 315C146 315 126 324 98 326C70 328 48 312 48 282C48 242 76 216 92 190C110 160 137 140 171 140Z" fill="#F1F3F4" stroke="#1F1F1F" stroke-width="7"/></svg>`;
 
-export function renderPage(o: PageOptions): string {
+/** Title and text are escaped here. `head` is our own markup. */
+export function renderPage(o: {
+  lang: string;
+  title: string;
+  text: string;
+  button?: { href: string; label: string };
+  head?: string;
+}): string {
   return `<!doctype html>
-<html lang="${o.lang ?? "en"}"><head>
+<html lang="${o.lang}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
 <title>${escapeHtml(o.title)}</title>
 <link rel="icon" href="/icon.svg">
-<link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
-<style>${CSS}body{--a:${ACCENT[o.tone]}}</style>
+<style>${CSS}</style>
 ${o.head ?? ""}
 </head><body>
-<div class="mark">HYRO<span>X</span></div>
-<main>${o.body}</main>
-${o.footer ? `<footer>${o.footer}</footer>` : ""}
+${PAW}
+<h1>${escapeHtml(o.title)}</h1>
+<p>${escapeHtml(o.text)}</p>
+${o.button ? `<a class="btn" href="${escapeHtml(o.button.href)}">${escapeHtml(o.button.label)}</a>` : ""}
 </body></html>`;
-}
-
-/** A tick in a ringed badge, like a collected stamp on the card. */
-export function renderBadge(): string {
-  return `<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" fill="none" stroke="var(--a)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
 }
 
 /** A cached stamp page is a wrong stamp page. */
