@@ -71,6 +71,10 @@ const en = {
   claimNote: "Please show your QR code to our usher to redeem your gift at your selected Gemini booth.",
   passportCode: (code: string) => `Passport ${code}`,
   qrLabel: "Your Digital Passport QR code, for our usher to scan",
+  newCodeIn: (seconds: number) => `New code in ${seconds}s`,
+  newCodeSoon: "Getting a new code",
+  qrLoading: "Loading your QR code",
+  qrOffline: "No connection. Your QR code will come back once you have signal.",
 
   alreadyTitle: "Already collected",
   alreadyBody: (booth: string) => `You already have the ${booth} stamp. Nothing went wrong.`,
@@ -175,6 +179,10 @@ const id: Dict = {
   claimNote: "Tunjukkan QR code ini ke usher kami untuk menukar hadiahmu di booth Gemini pilihanmu.",
   passportCode: (code) => `Passport ${code}`,
   qrLabel: "QR code Digital Passport kamu, untuk dipindai usher kami",
+  newCodeIn: (seconds) => `Kode baru dalam ${seconds} detik`,
+  newCodeSoon: "Mengambil kode baru",
+  qrLoading: "Memuat QR code kamu",
+  qrOffline: "Tidak ada koneksi. QR code kamu akan muncul lagi setelah ada sinyal.",
 
   alreadyTitle: "Sudah didapat",
   alreadyBody: (booth) => `Kamu sudah punya stempel ${booth}. Tidak ada yang salah.`,

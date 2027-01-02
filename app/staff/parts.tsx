@@ -31,6 +31,7 @@ const NOTES: Record<string, [ok: boolean, title: string, text: string]> = {
   tier_closed: [false, "Turned off by admin", "Nothing was redeemed."],
   off: [false, "Turned off by admin", "Nothing was added."],
   forbidden: [false, "Not your booth or prize", "Nothing was changed."],
+  expired: [false, "QR code expired", "Ask the guest to show it live, not a screenshot."],
   unknown: [false, "Guest not found", "Nothing was changed."],
 };
 

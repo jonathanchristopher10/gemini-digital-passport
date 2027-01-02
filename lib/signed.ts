@@ -1,8 +1,8 @@
-/** Short-lived signed cookies for the steps of signing in. Server-only. */
+/** Short-lived signed values: sign-in cookies and crew scans. Server-only. */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-function mac(purpose: string, body: string): Buffer {
+export function mac(purpose: string, body: string): Buffer {
   const secret = process.env.SESSION_SECRET;
   if (!secret) throw new Error("SESSION_SECRET is not set");
   return createHmac("sha256", secret).update(`${purpose}:${body}`).digest();

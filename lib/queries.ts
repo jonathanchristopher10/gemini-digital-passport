@@ -331,14 +331,15 @@ export async function unitCount(unit: { boothId: number } | { tierId: number }):
   return Number(rows[0].n);
 }
 
-/** Just enough to notice that an usher added a stamp or handed over a gift. */
-export async function cardCounts(token: string): Promise<{ stamps: number; claimed: number } | null> {
+/** Enough to draw the guest's QR and notice an usher's stamp or gift. */
+export async function cardCounts(token: string): Promise<{ code: string; stamps: number; claimed: number } | null> {
   const rows = await db()`
-    select (select count(*)::int from visits v join booths b on b.id = v.booth_id and b.counts
+    select a.redeem_code,
+           (select count(*)::int from visits v join booths b on b.id = v.booth_id and b.counts
             where v.attendee_id = a.id) as stamps,
            (select count(*)::int from redemptions r where r.attendee_id = a.id) as claimed
     from attendees a where a.token = ${token}`;
-  return rows[0] ? { stamps: Number(rows[0].stamps), claimed: Number(rows[0].claimed) } : null;
+  return rows[0] ? { code: String(rows[0].redeem_code), stamps: Number(rows[0].stamps), claimed: Number(rows[0].claimed) } : null;
 }
 
 export interface Dashboard {

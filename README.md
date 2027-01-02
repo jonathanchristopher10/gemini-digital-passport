@@ -8,7 +8,9 @@ at 1 stamp (prompt collection), 2 (free FnB) and 4 (merchandise). It must handle
 
 Every guest has **one QR code**, tied to their Google account. Crew scan it on
 `/staff`; the job the crew member signed in for decides what it does (add a
-booth's stamp, or hand over one prize).
+booth's stamp, or hand over one prize). The QR changes every 30 seconds
+(`lib/live-code.ts`), so a screenshot stops working; crew can type the code and
+4 digits under it instead. Only admins can open a guest without the live digits.
 
 The look comes from the client's Claude Design file: colours and sizes are in
 `app/globals.css`, booth colours in `lib/booth-colors.ts`, wording (English and

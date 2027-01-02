@@ -6,8 +6,8 @@ import { addStampAction } from "../actions.ts";
 
 const HINT = "Point the camera at the QR code on the guest’s Digital Passport";
 
-/** The passport code inside a guest's QR. Empty for anything else. */
-const codeFrom = (text: string): string => /\/staff\/g\/([A-Z0-9]{6})$/.exec(text)?.[1] ?? "";
+/** "K7M4RX?k=4821" from a guest's QR: passport code and live digits. Empty for anything else. */
+const codeFrom = (text: string): string => /\/staff\/g\/([A-Z0-9]{6}\?k=\d{4})$/.exec(text)?.[1] ?? "";
 
 /**
  * Camera scanner. A booth's stamp is added straight away; anyone else gets
@@ -62,7 +62,9 @@ export function Scanner({ boothId }: { boothId: number | null }) {
               navigator.vibrate?.(60);
               setMessage("Checking");
               if (boothId && form.current) {
-                (form.current.elements.namedItem("code") as HTMLInputElement).value = code;
+                const [passport, digits] = code.split("?k=");
+                (form.current.elements.namedItem("code") as HTMLInputElement).value = passport;
+                (form.current.elements.namedItem("k") as HTMLInputElement).value = digits;
                 form.current.requestSubmit();
               } else {
                 window.location.assign(`/staff/g/${code}`);
@@ -101,6 +103,7 @@ export function Scanner({ boothId }: { boothId: number | null }) {
       {boothId ? (
         <form ref={form} action={addStampAction} hidden>
           <input type="hidden" name="code" />
+          <input type="hidden" name="k" />
           <input type="hidden" name="booth" value={boothId} />
         </form>
       ) : null}

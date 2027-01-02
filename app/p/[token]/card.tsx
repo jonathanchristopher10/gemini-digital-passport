@@ -5,9 +5,10 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BOOTH_COLORS } from "@/lib/booth-colors.ts";
 import type { Phone } from "@/lib/device.ts";
-import { t, type Dict, type Lang, type Step } from "@/lib/i18n.ts";
+import { t, type Lang, type Step } from "@/lib/i18n.ts";
 
 import { Check } from "../../ui.tsx";
+import { LiveQr, type LiveCode } from "./live-qr.tsx";
 import { Paw, type BoothStamp } from "./paw.tsx";
 import { SignOut } from "./sign-out.tsx";
 import { VenueMap } from "./venue-map.tsx";
@@ -41,7 +42,6 @@ export function Card({
   token,
   lang,
   code,
-  qr,
   phone,
   booths,
   prizes,
@@ -52,8 +52,6 @@ export function Card({
   token: string;
   lang: Lang;
   code: string;
-  /** SVG made on the server from our own URL. */
-  qr: string;
   phone: Phone;
   booths: BoothStamp[];
   prizes: Prize[];
@@ -102,7 +100,9 @@ export function Card({
     return () => clearTimeout(timer);
   }, [moment, last, complete]);
 
-  // While the QR is on screen, watch for the usher's scan.
+  // While the QR is on screen, keep it fresh and watch for the usher's scan.
+  const [live, setLive] = useState<LiveCode | null>(null);
+  const have = useRef("");
   const shown = sheet?.kind === "claim" ? prizes.find((p) => p.id === sheet.id) : undefined;
   const reached = prizes.find((p) => p.need === done);
   const showsQr =
@@ -111,16 +111,34 @@ export function Card({
     (sheet?.kind === "reward" && reached && !reached.isPage && !reached.claimed && !reached.soldOut);
   useEffect(() => {
     if (!showsQr) return;
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      fetch("/api/card")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((c) => {
-          if (c && (c.stamps !== done || c.claimed !== claimedCount)) router.refresh();
-        })
-        .catch(() => {}); // no signal: the next round tries again
-    }, 4000);
-    return () => clearInterval(timer);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      let wait = 4000;
+      if (document.hidden) wait = 500;
+      else {
+        try {
+          const res = await fetch(`/api/card?have=${have.current}`);
+          const c = res.ok ? await res.json() : null;
+          if (stopped) return;
+          if (c) {
+            have.current = c.digits;
+            const until = Date.now() + c.left;
+            setLive((old) => ({ svg: c.svg ?? old?.svg ?? "", digits: c.digits, until }));
+            wait = Math.min(wait, c.left + 150);
+            if (c.stamps !== done || c.claimed !== claimedCount) router.refresh();
+          }
+        } catch {
+          // no signal: the next round tries again
+        }
+      }
+      if (!stopped) timer = setTimeout(ask, wait);
+    };
+    void ask();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [showsQr, done, claimedCount, router]);
 
   // Coming back to this tab: a tap may have opened in another one.
@@ -277,7 +295,7 @@ export function Card({
         return (
           <>
             <SheetHead title={(sheet as { fromPad: boolean }).fromPad ? s.yourQr : s.noNfc} />
-            <Qr svg={qr} code={code} s={s} />
+            <LiveQr live={live} code={code} s={s} />
             <Guide steps={s.qrSteps} />
             {ok(s.done)}
           </>
@@ -341,7 +359,7 @@ export function Card({
     return (
       <>
         <div className="qr-box">
-          <Qr svg={qr} code={code} s={s} />
+          <LiveQr live={live} code={code} s={s} />
         </div>
         <p className="sheet-note">
           {s.claimNote} {prize.note}
@@ -385,15 +403,6 @@ function SheetHead({ title, sub }: { title: string; sub?: string }) {
       <h2 id="sheet-title">{title}</h2>
       {sub ? <p>{sub}</p> : null}
     </header>
-  );
-}
-
-function Qr({ svg, code, s }: { svg: string; code: string; s: Dict }) {
-  return (
-    <div className="qr">
-      <div role="img" aria-label={s.qrLabel} dangerouslySetInnerHTML={{ __html: svg }} />
-      <p>{s.passportCode(code)}</p>
-    </div>
   );
 }
 

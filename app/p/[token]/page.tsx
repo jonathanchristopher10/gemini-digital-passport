@@ -3,8 +3,6 @@ import { redirect } from "next/navigation";
 
 import { phoneFrom } from "@/lib/device.ts";
 import { t } from "@/lib/i18n.ts";
-import { appOrigin } from "@/lib/origin.ts";
-import { qrSvg, staffGuestUrl } from "@/lib/qr.ts";
 import { findByToken, passport } from "@/lib/queries.ts";
 import { isValidToken, PID_COOKIE } from "@/lib/token.ts";
 
@@ -69,7 +67,6 @@ export default async function PassportPage({
         token={token}
         lang={attendee.lang}
         code={attendee.redeemCode}
-        qr={await qrSvg(staffGuestUrl(await appOrigin(), attendee.redeemCode))}
         phone={phoneFrom((await headers()).get("user-agent") ?? "")}
         booths={booths.map(({ id, name, location, stamped }) => ({ id, name, location, stamped }))}
         prizes={p.tiers

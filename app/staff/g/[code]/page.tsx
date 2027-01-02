@@ -1,4 +1,5 @@
 import { BOOTH_COLORS } from "@/lib/booth-colors.ts";
+import { isLive, scanPass } from "@/lib/live-code.ts";
 import { findByRedeemCode, guestHistory, passport } from "@/lib/queries.ts";
 import { clock, dayClock } from "@/lib/time.ts";
 
@@ -20,10 +21,11 @@ export default async function GuestPage({
   searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ n?: string }>;
+  searchParams: Promise<{ n?: string; k?: string }>;
 }) {
   const session = await requireStaff();
   const code = decodeURIComponent((await params).code);
+  const { n, k } = await searchParams;
   const [attendee, unit] = await Promise.all([findByRedeemCode(code), unitOf(session)]);
 
   if (!attendee) {
@@ -34,6 +36,22 @@ export default async function GuestPage({
         <p className="lede">No guest has the code {code}. They may not have signed in yet.</p>
         <a className="btn end" href="/staff/find">
           Find another guest
+        </a>
+      </main>
+    );
+  }
+
+  if (unit && !isLive(attendee.redeemCode, k)) {
+    return (
+      <main className="screen crew">
+        <CrewBar label={unit.name} back="/staff/find" />
+        <h1 className="h-small">QR code expired</h1>
+        <p className="lede">
+          It changes every 30 seconds. Ask the guest to open it live on their own phone, then scan again. Don&apos;t
+          accept a screenshot.
+        </p>
+        <a className="btn end" href="/staff/find">
+          Scan again
         </a>
       </main>
     );
@@ -81,7 +99,7 @@ export default async function GuestPage({
         {found}
         {tier && !problem ? (
           <p className="muted">
-            Check the passport is open on their own phone, not a screenshot. Then tap Redeem prize and hand it over.
+            Check the passport is open on their own phone. Then tap Redeem prize and hand it over.
           </p>
         ) : null}
         {problem ? (
@@ -91,6 +109,7 @@ export default async function GuestPage({
         ) : (
           <form action={tier ? givePrizeAction : addStampAction} className="end">
             <input type="hidden" name="code" value={attendee.redeemCode} />
+            <input type="hidden" name="pass" value={scanPass(attendee.redeemCode)} />
             <input type="hidden" name={tier ? "tier" : "booth"} value={unit.id} />
             <button className="btn" type="submit">
               {tier ? "Redeem prize" : "Add stamp"}
@@ -106,7 +125,7 @@ export default async function GuestPage({
       <CrewBar label="Admin" back="/staff/find" />
       <h1 className="h-small">Guest</h1>
       {found}
-      <Note result={(await searchParams).n} />
+      <Note result={n} />
       <section className="guest-list">
         <h2>Stamps</h2>
         <ul>

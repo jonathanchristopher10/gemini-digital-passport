@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { hasScanPass, isLive } from "@/lib/live-code.ts";
 import { booths, findByRedeemCode, logEvent, manualStamp, redeem, tiers } from "@/lib/queries.ts";
 import { canGivePrize, canStamp, type StaffSession } from "@/lib/staff.ts";
 
@@ -12,11 +13,22 @@ function finish(session: StaffSession, code: string, result: string): never {
   redirect(session.role === "admin" ? `/staff/g/${code}?n=${result}` : `/staff?n=${result}&g=${code}`);
 }
 
+/** Crew need the guest's QR as it is right now, or a scan of it from the last 5 minutes. */
+function scanned(session: StaffSession, code: string, form: FormData): boolean {
+  return (
+    session.role === "admin" ||
+    isLive(code, String(form.get("k") ?? "")) ||
+    hasScanPass(code, String(form.get("pass") ?? ""))
+  );
+}
+
 /** Crew add a stamp for their own booth (admins: any booth). */
 export async function addStampAction(form: FormData): Promise<void> {
   const session = await requireStaff();
   const attendee = await findByRedeemCode(String(form.get("code") ?? ""));
   if (!attendee) redirect("/staff?n=unknown");
+
+  if (!scanned(session, attendee.redeemCode, form)) finish(session, attendee.redeemCode, "expired");
 
   const boothId = Number(form.get("booth"));
   const booth = (await booths()).find((b) => b.id === boothId);
@@ -34,6 +46,8 @@ export async function givePrizeAction(form: FormData): Promise<void> {
   const session = await requireStaff();
   const attendee = await findByRedeemCode(String(form.get("code") ?? ""));
   if (!attendee) redirect("/staff?n=unknown");
+
+  if (!scanned(session, attendee.redeemCode, form)) finish(session, attendee.redeemCode, "expired");
 
   const tierId = Number(form.get("tier"));
   const tier = (await tiers()).find((x) => x.id === tierId);

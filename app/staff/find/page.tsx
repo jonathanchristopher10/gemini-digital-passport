@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { isLive } from "@/lib/live-code.ts";
 import { findByRedeemCode } from "@/lib/queries.ts";
 import { isValidRedeemCode } from "@/lib/token.ts";
 
@@ -9,7 +10,7 @@ import { Scanner } from "./scanner.tsx";
 
 export const dynamic = "force-dynamic";
 
-/** Scan the guest's QR, or type the passport code under it. */
+/** Scan the guest's QR, or type the code under it (passport code and live digits). */
 export default async function FindGuestPage({
   searchParams,
 }: {
@@ -21,8 +22,12 @@ export default async function FindGuestPage({
 
   const { by, q = "" } = await searchParams;
   const typing = by === "code";
-  const code = q.toUpperCase().replace(/\s+/g, "");
-  if (isValidRedeemCode(code) && (await findByRedeemCode(code))) redirect(`/staff/g/${code}`);
+  const typed = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const code = typed.slice(0, 6);
+  const digits = typed.slice(6);
+  const exists = isValidRedeemCode(code) && (await findByRedeemCode(code)) !== null;
+  // Admins help guests whose phone died: the passport code alone is enough.
+  if (exists && (!unit || isLive(code, digits))) redirect(`/staff/g/${code}?k=${digits}`);
 
   return (
     <main className="screen crew">
@@ -38,7 +43,7 @@ export default async function FindGuestPage({
       </nav>
       {typing ? (
         <form method="get" className="form">
-          <p className="muted">Use the 6 characters under the guest&apos;s QR code</p>
+          <p className="muted">Type everything under the guest&apos;s QR code. The last 4 digits change every 30 seconds</p>
           <input type="hidden" name="by" value="code" />
           <label>
             Passport code
@@ -48,13 +53,15 @@ export default async function FindGuestPage({
               autoFocus
               autoComplete="off"
               autoCapitalize="characters"
-              placeholder="e.g. K7M4RX"
+              placeholder="e.g. K7M4RX 4821"
               required
             />
           </label>
           {q ? (
             <p className="error" role="alert">
-              No guest has the code {q}. Check it and try again.
+              {exists
+                ? "The last 4 digits are wrong or have changed. Type the ones on their screen now."
+                : `No guest has the code ${q}. Check it and try again.`}
             </p>
           ) : null}
           <button className="btn end" type="submit">
